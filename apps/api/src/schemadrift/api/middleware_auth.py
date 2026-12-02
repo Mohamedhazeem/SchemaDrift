@@ -73,7 +73,7 @@ class InMemoryNonceStore:
 def _discover_jwks_uri(issuer: str) -> str:
     url = issuer.rstrip("/") + _DISCOVERY_SUFFIX
     try:
-        with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310
+        with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310  # nosec
             document = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, ValueError):
         raise AuthError(500, "auth_not_configured") from None

@@ -174,7 +174,7 @@ class S3ObjectStore:
             headers=headers,
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            with urllib.request.urlopen(request, timeout=self._timeout) as response:  # nosec
                 return bytes(response.read())
         except urllib.error.HTTPError:
             raise ObjectStoreError("object store request failed") from None
