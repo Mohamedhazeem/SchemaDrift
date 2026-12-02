@@ -43,19 +43,19 @@
 
 **⚠️ CRITICAL: No user story work begins until this phase is complete.**
 
-- [ ] T013 Create migration framework + reviewed roles/schemas in `db/migrations/0001_roles.sql`, `db/roles/`
-- [ ] T014 Create identity + membership tables with RLS in `db/migrations/0002_identity.sql`
-- [ ] T015 Create `app.resolve_active_membership` (NOLOGIN, identity-only) in `db/migrations/0003_membership_resolver.sql`
-- [ ] T016 [P] Implement tenant-aware repository base + transaction-local `set_config` in `packages/python/src/schemadrift_core/application/ports/repositories.py`
-- [ ] T017 [P] Implement object-storage port + adapter in `packages/python/src/schemadrift_core/application/ports/object_store.py`, `apps/api/src/schemadrift/infrastructure/object_store.py`
-- [ ] T018 [P] Implement secret-manager port + adapter (secret_ref only) in `apps/api/src/schemadrift/infrastructure/secrets.py`
-- [ ] T019 Implement OIDC auth middleware (issuer/audience/sig/expiry/nonce) in `apps/api/src/schemadrift/api/middleware_auth.py`
-- [ ] T020 Implement `TenantAwareCheckpointer` + `agent_state` RLS in `apps/api/src/schemadrift/agent/checkpointer.py`, `db/migrations/0004_checkpoints.sql`
-- [ ] T021 Implement audit writer + per-tenant hash chain in `apps/api/src/schemadrift/security/audit.py`
-- [ ] T022 [P] Implement typed error codes + non-enumerating error shape in `apps/api/src/schemadrift/api/errors.py`
-- [ ] T023 [P] Wire OpenTelemetry + Langfuse (hashes only, no secrets) in `apps/api/src/schemadrift/infrastructure/telemetry.py`
-- [ ] T024 [P] Add generated-contracts pipeline (JSON Schema/OpenAPI) in `packages/contracts/`, `scripts/ci/gen_contracts.py`
-- [ ] T025 Add cross-tenant isolation test harness in `tests/security/test_isolation.py`
+- [X] T013 Create migration framework + reviewed roles/schemas in `db/migrations/0001_roles.sql`, `db/roles/`
+- [X] T014 Create identity + membership tables with RLS in `db/migrations/0002_identity.sql`
+- [X] T015 Create `app.resolve_active_membership` (NOLOGIN, identity-only) in `db/migrations/0003_membership_resolver.sql`
+- [X] T016 [P] Implement tenant-aware repository base + transaction-local `set_config` in `packages/python/src/schemadrift_core/application/ports/repositories.py`
+- [X] T017 [P] Implement object-storage port + adapter in `packages/python/src/schemadrift_core/application/ports/object_store.py`, `apps/api/src/schemadrift/infrastructure/object_store.py`
+- [X] T018 [P] Implement secret-manager port + adapter (secret_ref only) in `apps/api/src/schemadrift/infrastructure/secrets.py`
+- [X] T019 Implement OIDC auth middleware (issuer/audience/sig/expiry/nonce) in `apps/api/src/schemadrift/api/middleware_auth.py`
+- [X] T020 Implement `TenantAwareCheckpointer` + `agent_state` RLS in `apps/api/src/schemadrift/agent/checkpointer.py`, `db/migrations/0004_checkpoints.sql`
+- [X] T021 Implement audit writer + per-tenant hash chain in `apps/api/src/schemadrift/security/audit.py`
+- [X] T022 [P] Implement typed error codes + non-enumerating error shape in `apps/api/src/schemadrift/api/errors.py`
+- [X] T023 [P] Wire OpenTelemetry + Langfuse (hashes only, no secrets) in `apps/api/src/schemadrift/infrastructure/telemetry.py`
+- [X] T024 [P] Add generated-contracts pipeline (JSON Schema/OpenAPI) in `packages/contracts/`, `scripts/ci/gen_contracts.py`
+- [X] T025 Add cross-tenant isolation test harness in `tests/security/test_isolation.py`
 
 **Checkpoint**: Foundation ready — user stories can proceed.
 
