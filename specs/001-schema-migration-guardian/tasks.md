@@ -128,13 +128,13 @@
 
 **Independent Test**: Analyze referenced `DROP COLUMN`; destructive finding with rule ID, evidence, reversibility, ordered plan.
 
-- [ ] T044 [P] [US4] Contract test for `Finding` schema in `tests/contract/test_findings.py`
-- [ ] T045 [P] [US4] Unit test for versioned lock matrix in `tests/unit/test_lock_matrix.py`
-- [ ] T046 [P] [US4] Create `Finding` + `FindingEvidence` entities in `packages/python/src/schemadrift_core/domain/finding.py`
-- [ ] T047 [US4] Implement rule engine (stable `rule_id`, preconditions, severity/status) in `packages/python/src/schemadrift_core/analysis/rules/`
-- [ ] T048 [US4] Implement object/dependency graph (bounded, adjacency list) in `packages/python/src/schemadrift_core/analysis/rules/graph.py`
-- [ ] T049 [US4] Implement expand-contract proposal generator in `packages/python/src/schemadrift_core/analysis/proposal.py`
-- [ ] T050 [US4] Implement evidence verifier (rejects unknown IDs, preserves conflict) in `packages/python/src/schemadrift_core/analysis/evidence/verifier.py`
+- [X] T044 [P] [US4] Contract test for `Finding` schema in `tests/contract/test_findings.py`
+- [X] T045 [P] [US4] Unit test for versioned lock matrix in `tests/unit/test_lock_matrix.py`
+- [X] T046 [P] [US4] Create `Finding` + `FindingEvidence` entities in `packages/python/src/schemadrift_core/domain/finding.py`
+- [X] T047 [US4] Implement rule engine (stable `rule_id`, preconditions, severity/status) in `packages/python/src/schemadrift_core/analysis/rules/`
+- [X] T048 [US4] Implement object/dependency graph (bounded, adjacency list) in `packages/python/src/schemadrift_core/analysis/rules/graph.py`
+- [X] T049 [US4] Implement expand-contract proposal generator in `packages/python/src/schemadrift_core/analysis/proposal.py`
+- [X] T050 [US4] Implement evidence verifier (rejects unknown IDs, preserves conflict) in `packages/python/src/schemadrift_core/analysis/evidence/verifier.py`
 - [ ] T051 [US4] Add 60 golden migration fixtures + expected findings in `evals/golden/migrations/`
 
 **Checkpoint**: US1 + US2 + US4 functional.
