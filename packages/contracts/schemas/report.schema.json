@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemadrift.local/contracts/report.schema.json",
+  "title": "Report",
+  "version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "status",
+    "summary",
+    "overall_risk",
+    "findings",
+    "evidence",
+    "coverage",
+    "limitations",
+    "snapshot_ids",
+    "proposed_plan",
+    "sandbox_results",
+    "approval_history",
+    "audit_refs",
+    "content_hash"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "analysis_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["complete", "partial", "failed", "awaiting_approval", "cancelled"]
+    },
+    "summary": {
+      "type": "object"
+    },
+    "overall_risk": {
+      "type": "string",
+      "minLength": 1
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "rule_id",
+          "title",
+          "severity",
+          "confidence",
+          "status",
+          "summary",
+          "affected_objects",
+          "source_span",
+          "evidence_ids",
+          "recommendation",
+          "reversibility",
+          "unresolved_assumptions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low", "info"]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": ["high", "medium", "low", "unknown"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["confirmed", "likely", "unknown", "not_applicable"]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "affected_objects": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "source_span": {
+            "type": ["object", "null"]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "recommendation": {
+            "type": "object"
+          },
+          "reversibility": {
+            "type": "string",
+            "enum": [
+              "reversible",
+              "forward_fix_only",
+              "backup_restore_required",
+              "unknown"
+            ]
+          },
+          "unresolved_assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "coverage": {
+      "type": "object"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "snapshot_ids": {
+      "type": "object"
+    },
+    "proposed_plan": {
+      "type": ["object", "null"]
+    },
+    "sandbox_results": {
+      "type": ["object", "null"]
+    },
+    "approval_history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "audit_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

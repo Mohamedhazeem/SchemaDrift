@@ -1,6 +1,6 @@
 {
   "generated_by": "scripts/ci/gen_contracts.py",
-  "schema_count": 5,
+  "schema_count": 6,
   "schemas": [
     {
       "id": "https://schemadrift.local/contracts/analysis-request.schema.json",
@@ -21,6 +21,11 @@
       "id": "https://schemadrift.local/contracts/finding.schema.json",
       "name": "finding",
       "sha256": "e7e80d21b7a3656fd3910fb05464289d988d9318c846fdadc1dd5463904cd5c5"
+    },
+    {
+      "id": "https://schemadrift.local/contracts/report.schema.json",
+      "name": "report",
+      "sha256": "b4c7629c585468e117255425c79b7caa57878d9e11b16c12fb6b824c084a5e10"
     },
     {
       "id": "https://schemadrift.local/contracts/tool-output-envelope.schema.json",

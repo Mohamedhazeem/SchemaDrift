@@ -13,6 +13,7 @@ SCHEMA_NAMES: tuple[str, ...] = (
     "analysis-response",
     "evidence",
     "finding",
+    "report",
     "tool-output-envelope",
 )
 
@@ -21,6 +22,7 @@ SCHEMA_SHA256: dict[str, str] = {
     "analysis-response": "8eec0f05fcda44fc5e2109698acf21080be11aaeb30884e0563b654b7dcd0a79",
     "evidence": "19bd50726db543878534c712e80215928444cb18db61df070c6b84e67c8446df",
     "finding": "e7e80d21b7a3656fd3910fb05464289d988d9318c846fdadc1dd5463904cd5c5",
+    "report": "b4c7629c585468e117255425c79b7caa57878d9e11b16c12fb6b824c084a5e10",
     "tool-output-envelope": "39c9e4bf645f851c5d4fc15301dcc10040dd17508a19a95b14a35a88b339ad64",
 }
 
