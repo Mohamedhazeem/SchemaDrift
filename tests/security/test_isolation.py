@@ -13,8 +13,8 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
 import pytest
@@ -60,6 +60,22 @@ class FakeTenantRepository:
         return updated
 
     def delete(self, tenant_id: UUID, id: UUID) -> bool:
+        return self._rows.pop((tenant_id, id), None) is not None
+
+    def list_by_tenant(self, tenant_id: UUID, *, limit: int | None = None) -> Sequence[Row]:
+        rows = [row for (row_tenant, _), row in self._rows.items() if row_tenant == tenant_id]
+        return rows[:limit] if limit is not None else rows
+
+    def update_by_tenant_and_id(self, tenant_id: UUID, id: UUID, **changes: object) -> Row | None:
+        key = (tenant_id, id)
+        current = self._rows.get(key)
+        if current is None:
+            return None
+        updated = replace(current, **changes)
+        self._rows[key] = updated
+        return updated
+
+    def delete_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> bool:
         return self._rows.pop((tenant_id, id), None) is not None
 
 
@@ -204,3 +220,103 @@ def test_transaction_local_context_does_not_survive_connection_reuse() -> None:
             assert cur.fetchone()[0] in (None, "")
     except Exception as exc:
         pytest.skip(f"database unavailable; skipping live DB check ({type(exc).__name__})")
+
+
+def test_cross_tenant_thread_id_substitution_is_denied() -> None:
+    from schemadrift.agent.checkpointer import (
+        CheckpointAccessDenied,
+        TenantAwareCheckpointer,
+        build_thread_id,
+    )
+
+    class _SaverSpy:
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
+        def get_tuple(self, config: dict[str, object]) -> str:
+            self.calls.append("get_tuple")
+            return "checkpoint-tuple"
+
+    class _AllowTenantA:
+        def authorize(self, tenant_id: UUID, analysis_id: UUID) -> None:
+            if tenant_id != TENANT_A:
+                raise CheckpointAccessDenied("cross-tenant checkpoint access")
+
+    analysis_id = uuid4()
+    saver = _SaverSpy()
+    checkpointer = TenantAwareCheckpointer(saver, _AllowTenantA())
+    attacker_config = {"configurable": {"thread_id": build_thread_id(TENANT_B, analysis_id)}}
+
+    with pytest.raises(CheckpointAccessDenied):
+        checkpointer.get_tuple(attacker_config)
+
+    assert saver.calls == []
+
+
+def test_cross_tenant_checkpoint_resume_is_non_enumerating() -> None:
+    denial = cross_tenant()
+    absent = not_found()
+    assert denial.status_code == absent.status_code == 404
+    denial_body = json.dumps(denial.detail, sort_keys=True)
+    absent_body = json.dumps(absent.detail, sort_keys=True)
+    assert denial_body == absent_body
+
+
+def test_cross_tenant_id_substitution_all_resources_non_enumerating() -> None:
+    resource_kinds = ("analysis", "profile", "repository", "approval", "checkpoint")
+    baseline = json.dumps(not_found().detail, sort_keys=True)
+    for kind in resource_kinds:
+        denial = cross_tenant()
+        assert denial.status_code == 404, kind
+        assert json.dumps(denial.detail, sort_keys=True) == baseline, kind
+
+
+def test_pool_reuse_between_checkpointer_tenants_clears_context() -> None:
+    repo = FakeTenantRepository()
+    row_a = Row(TENANT_A, uuid4(), "a")
+    row_b = Row(TENANT_B, uuid4(), "b")
+    repo.add(row_a)
+    repo.add(row_b)
+    pool = FakePool(repo)
+    with pool.transaction(TenantContext(TENANT_A, ACTOR_A)):
+        assert pool.active_context() == TenantContext(TENANT_A, ACTOR_A)
+        assert pool.get(row_a.id) == row_a
+        assert pool.get(row_b.id) is None
+    assert pool.active_context() is None
+    with pool.transaction(TenantContext(TENANT_B, ACTOR_B)):
+        assert pool.active_context() == TenantContext(TENANT_B, ACTOR_B)
+        assert pool.get(row_b.id) == row_b
+        assert pool.get(row_a.id) is None
+    assert pool.active_context() is None
+
+
+def test_unknown_tenant_thread_rejected_before_state_exposed() -> None:
+    from schemadrift.agent.checkpointer import (
+        CheckpointAccessDenied,
+        TenantAwareCheckpointer,
+        build_thread_id,
+    )
+
+    class _SaverSpy:
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
+        def get_tuple(self, config: dict[str, object]) -> str:
+            self.calls.append("get_tuple")
+            return "checkpoint-tuple"
+
+    class _AllowTenantA:
+        def authorize(self, tenant_id: UUID, analysis_id: UUID) -> None:
+            if tenant_id != TENANT_A:
+                raise CheckpointAccessDenied("unknown or mismatched tenant")
+
+    unknown_tenant = uuid4()
+    analysis_id = uuid4()
+    saver = _SaverSpy()
+    checkpointer = TenantAwareCheckpointer(saver, _AllowTenantA())
+    config = {"configurable": {"thread_id": build_thread_id(unknown_tenant, analysis_id)}}
+
+    with pytest.raises(CheckpointAccessDenied):
+        checkpointer.authorize_thread(config)
+
+    assert saver.calls == []
