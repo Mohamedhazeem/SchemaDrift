@@ -2,7 +2,7 @@ import contextlib
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
-from typing import Protocol, TypeVar, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 from uuid import UUID
 
 TENANT_GUC = "app.tenant_id"
@@ -72,6 +72,14 @@ def tenant_context_statements(context: TenantContext) -> Sequence[SetConfigState
 @runtime_checkable
 class Repository(Protocol[EntityT]):
     def get_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> EntityT | None: ...
+
+    def list_by_tenant(self, tenant_id: UUID, *, limit: int | None = None) -> Sequence[EntityT]: ...
+
+    def update_by_tenant_and_id(
+        self, tenant_id: UUID, id: UUID, **changes: Any
+    ) -> EntityT | None: ...
+
+    def delete_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> bool: ...
 
 
 @runtime_checkable

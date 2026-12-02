@@ -10,7 +10,9 @@ authorize every request and the domain rules remain deterministic.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException, Request
@@ -108,6 +110,24 @@ class InMemoryAnalysisRepository:
 
     def get_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> AnalysisRun | None:
         return self.rows.get((tenant_id, id))
+
+    def list_by_tenant(self, tenant_id: UUID, *, limit: int | None = None) -> Sequence[AnalysisRun]:
+        runs = [run for (row_tenant, _), run in self.rows.items() if row_tenant == tenant_id]
+        return runs[:limit] if limit is not None else runs
+
+    def update_by_tenant_and_id(
+        self, tenant_id: UUID, id: UUID, **changes: Any
+    ) -> AnalysisRun | None:
+        key = (tenant_id, id)
+        current = self.rows.get(key)
+        if current is None:
+            return None
+        updated = replace(current, **changes)
+        self.rows[key] = updated
+        return updated
+
+    def delete_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> bool:
+        return self.rows.pop((tenant_id, id), None) is not None
 
 
 class DefaultParser:
