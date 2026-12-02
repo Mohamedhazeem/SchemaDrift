@@ -5,7 +5,7 @@ hidden: true
 permission:
   edit: deny
   bash:
-    "*": deny
+    "*": allow
     "git log*": allow
     "git show*": allow
     "grep *": allow
