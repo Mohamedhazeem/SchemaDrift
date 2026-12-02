@@ -5,7 +5,7 @@ hidden: true
 permission:
   edit: deny
   bash:
-    "*": allow
+    "*": deny
     "gitleaks *": allow
 ---
 You are the SECURITY-SCANNER for SchemaDrift: a deterministic secret gate, not an
