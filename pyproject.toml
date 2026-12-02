@@ -1,0 +1,63 @@
+[project]
+name = "schemadrift"
+version = "0.0.0"
+description = "SchemaDrift - PostgreSQL migration risk analysis and review assistant"
+readme = "README.md"
+requires-python = "==3.13.17"
+dependencies = [
+    "fastapi==0.163.1",
+    "pydantic==2.14.4",
+    "langgraph==1.2.24",
+    "mcp==2.3.0",
+    "psycopg[binary]==3.3.9",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9.0",
+    "mypy>=1.14.0",
+    "pytest>=8.3.0",
+    "bandit>=1.8.0",
+    "pip-audit>=2.7.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = [
+    "packages/python/src",
+    "apps/api/src",
+    "apps/mcp/src",
+    "apps/sandbox-runner/src",
+    "tests",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unused_configs = true
+files = [
+    "apps/api/src",
+    "apps/mcp/src",
+    "packages/python/src",
+]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = [
+    "packages/python/src",
+    "apps/api/src",
+    "apps/mcp/src",
+    "apps/sandbox-runner/src",
+]
+addopts = "-q"
+
+[tool.bandit]
+exclude_dirs = ["tests", "apps/web"]
