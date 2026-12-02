@@ -147,11 +147,11 @@
 
 **Independent Test**: Restart mid-approval → resume; cross-tenant access → non-enumerating failure.
 
-- [ ] T052 [P] [US7] Integration test for restart/resume in `tests/integration/test_resume.py`
-- [ ] T053 [P] [US7] Security test for cross-tenant ID substitution + pool reuse in `tests/security/test_isolation.py`
-- [ ] T054 [US7] Enforce tenant-prefixed `thread_id` authorization in `apps/api/src/schemadrift/agent/checkpointer.py`
-- [ ] T055 [US7] Add explicit tenant predicates to all repositories in `packages/python/src/schemadrift_core/application/ports/repositories.py`
-- [ ] T056 [US7] Verify membership-resolver has no extra grants/functions in `tests/security/test_resolver.py`
+- [X] T052 [P] [US7] Integration test for restart/resume in `tests/integration/test_resume.py`
+- [X] T053 [P] [US7] Security test for cross-tenant ID substitution + pool reuse in `tests/security/test_isolation.py`
+- [X] T054 [US7] Enforce tenant-prefixed `thread_id` authorization in `apps/api/src/schemadrift/agent/checkpointer.py`
+- [X] T055 [US7] Add explicit tenant predicates to all repositories in `packages/python/src/schemadrift_core/application/ports/repositories.py`
+- [X] T056 [US7] Verify membership-resolver has no extra grants/functions in `tests/security/test_resolver.py`
 
 **Checkpoint**: All P1 stories functional.
 
