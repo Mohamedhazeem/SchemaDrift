@@ -109,14 +109,14 @@
 
 **Independent Test**: Run inspection on read-only demo profile; only fixed queries run; version + collection time recorded.
 
-- [ ] T036 [P] [US2] Contract test for `inspect_schema_catalog` in `tests/contract/test_mcp_inspect.py`
-- [ ] T037 [P] [US2] Integration test for read-only role (no INSERT/UPDATE/DELETE/DDL) in `tests/integration/test_inspector_readonly.py`
-- [ ] T038 [P] [US2] Create `Evidence` entity + `evidence_type` enum in `packages/python/src/schemadrift_core/domain/evidence.py`
-- [ ] T039 [US2] Implement fixed catalog query templates in `db/query_templates/catalog.sql`
-- [ ] T040 [US2] Implement target connection broker (TLS, timeouts, egress allowlist) in `apps/mcp/src/schemadrift_mcp/tools/inspector.py`
-- [ ] T041 [US2] Implement `inspect_query_statistics` with coverage metadata in `apps/mcp/src/schemadrift_mcp/tools/statistics.py`
-- [ ] T042 [US2] Implement `inspect_activity_snapshot` (point-in-time) in `apps/mcp/src/schemadrift_mcp/tools/activity.py`
-- [ ] T043 [US2] Enforce identifier allowlist + bound values in `apps/mcp/src/schemadrift_mcp/auth/scope.py`
+- [X] T036 [P] [US2] Contract test for `inspect_schema_catalog` in `tests/contract/test_mcp_inspect.py`
+- [X] T037 [P] [US2] Integration test for read-only role (no INSERT/UPDATE/DELETE/DDL) in `tests/integration/test_inspector_readonly.py`
+- [X] T038 [P] [US2] Create `Evidence` entity + `evidence_type` enum in `packages/python/src/schemadrift_core/domain/evidence.py`
+- [X] T039 [US2] Implement fixed catalog query templates in `db/query_templates/catalog.sql`
+- [X] T040 [US2] Implement target connection broker (TLS, timeouts, egress allowlist) in `apps/mcp/src/schemadrift_mcp/tools/inspector.py`
+- [X] T041 [US2] Implement `inspect_query_statistics` with coverage metadata in `apps/mcp/src/schemadrift_mcp/tools/statistics.py`
+- [X] T042 [US2] Implement `inspect_activity_snapshot` (point-in-time) in `apps/mcp/src/schemadrift_mcp/tools/activity.py`
+- [X] T043 [US2] Enforce identifier allowlist + bound values in `apps/mcp/src/schemadrift_mcp/auth/scope.py`
 
 **Checkpoint**: US1 + US2 functional.
 
