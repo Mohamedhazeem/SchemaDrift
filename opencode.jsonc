@@ -1,0 +1,27 @@
+{
+  // JSONC config for both OpenCode (native) and Kilo (legacy `opencode.jsonc`).
+  // The five roster subagents (planner, coder, reviewer, security-scanner, pusher)
+  // are defined as markdown in .kilo/agents/ and .opencode/agents/.
+  // The pipeline dispatcher's authoritative system prompt lives in
+  // .kilo/agents/pipeline.md (and .opencode/agents/pipeline.md); this block is the
+  // declarative permission gate. Permission rules are last-match-wins: the broad
+  // "*": "deny" comes first and the named "allow" entries override it.
+  "$schema": "https://opencode.ai/config.json",
+  "agent": {
+    "pipeline": {
+      "mode": "primary",
+      "permission": {
+        "edit": "deny",
+        "bash": "deny",
+        "task": {
+          "*": "deny",
+          "planner": "allow",
+          "coder": "allow",
+          "reviewer": "allow",
+          "security-scanner": "allow",
+          "pusher": "allow"
+        }
+      }
+    }
+  }
+}

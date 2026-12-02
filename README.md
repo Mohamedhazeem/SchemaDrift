@@ -1,0 +1,186 @@
+# SchemaDrift
+
+**Autonomous Database Migration & Query Regression Guardian**
+
+SchemaDrift is an agentic database reliability engineer that analyzes proposed PostgreSQL schema migrations, identifies breaking changes and operational risks, traces their impact across application code and database telemetry, and generates safer, testable migration plans for human approval.
+
+## Core Problem & Target Users
+
+Database schema changes can introduce production incidents even when the migration appears syntactically correct.
+
+Examples include:
+- Dropping a column still referenced by older application services.
+- Adding indexes without considering table size and write activity.
+- Executing DDL that requires disruptive table locks.
+- Changing constraints that break existing application queries.
+- Introducing query-plan regressions through schema or index modifications.
+
+Traditional SQL linters and migration checks cannot independently establish the complete runtime impact of a migration across database activity, application code, and operational documentation.
+
+**Target users:**
+- Backend engineers
+- Database administrators (DBAs)
+- Platform engineering teams
+- Site Reliability Engineers (SREs)
+- Engineering teams operating PostgreSQL-backed applications
+
+## Main User Workflow
+
+1. The developer connects a repository or uploads a PostgreSQL migration file.
+2. The developer selects the target database environment for read-only inspection.
+3. The developer starts a migration analysis.
+4. SchemaDrift analyzes the migration and presents affected database objects.
+5. The developer reviews detected hazards, affected queries, and supporting evidence.
+6. SchemaDrift proposes safer alternatives where necessary.
+7. The developer reviews sandbox validation results and the generated migration plan.
+8. The developer approves or rejects the proposal.
+9. If approved, SchemaDrift creates a draft GitHub PR or adds a review comment. It never executes production DDL.
+
+## Agent Workflow
+
+SchemaDrift operates through a Plan → Act → Reflect → Report loop.
+
+**Phase 1 — Plan**
+- Parse the proposed SQL migration.
+- Identify affected tables, columns, indexes, and constraints.
+- Determine which database statistics, repository files, and documentation need inspection.
+- Generate a structured inspection plan.
+
+**Phase 2 — Act**
+- Inspect PostgreSQL catalogs and available database statistics.
+- Retrieve historical query patterns through `pg_stat_statements`, when available.
+- Inspect current database activity through `pg_stat_activity`.
+- Search application repositories for affected SQL statements, ORM models, and schema references.
+- Retrieve relevant migration documentation and operational runbooks.
+
+**Phase 3 — Reflect**
+- Cross-reference database telemetry with application code.
+- Identify potentially breaking changes and operational risks.
+- Detect missing evidence and unavailable telemetry.
+- Generate an expand-contract migration alternative when appropriate.
+- Validate the alternative in an isolated PostgreSQL sandbox.
+- Compare sandbox execution plans using `EXPLAIN (FORMAT JSON)`.
+
+**Phase 4 — Report**
+- Generate an evidence-backed risk assessment.
+- List affected tables, queries, and application references.
+- Display potential lock and performance risks.
+- Show the proposed migration and rollback strategy.
+- Present validation results, confidence, and unresolved uncertainties.
+- Request human approval before creating a draft PR or review comment.
+
+## Tools & Integrations
+
+| Tool | Purpose |
+|---|---|
+| PostgreSQL Catalog Inspector | Read-only schema, table, index, and constraint inspection |
+| PostgreSQL Statistics Inspector | Query statistics and current activity inspection |
+| Repository Search | Search SQL files, ORM models, and application references |
+| Documentation Retrieval | Retrieve migration playbooks and operational runbooks |
+| Sandbox EXPLAIN Runner | Validate query plans in an isolated PostgreSQL environment |
+| Migration Plan Generator | Generate expand-contract migration proposals |
+| GitHub Integration | Create draft PRs and migration review comments |
+
+## Technology Stack
+
+**Frontend**
+- Next.js
+- React
+- TypeScript
+- Tailwind CSS
+- Interactive SQL diff viewer
+- Migration risk dashboard
+- Query blast-radius visualization
+- Human approval interface
+
+**Backend and Agent**
+- Python
+- FastAPI
+- LangGraph or Pydantic AI
+- PostgreSQL for application state and agent checkpoints
+
+**Retrieval**
+- pgvector
+- Hybrid keyword and semantic search
+- SQL, ORM, and Markdown document indexing
+- Reranking and source citation verification
+
+**Infrastructure and Security**
+- Custom Database Inspection and Sandbox MCP Server
+- Docker-based ephemeral PostgreSQL sandbox
+- Separate production read-only and sandbox database credentials
+- SQL AST parsing and statement allowlisting
+- Strict network and database permission boundaries
+- Human-in-the-loop approval
+
+**Observability and Evaluation**
+- OpenTelemetry
+- Langfuse
+- Migration hazard benchmark suite
+- Agent execution traces
+- Cost, latency, and evaluation metrics
+
+## Workflow Visualization
+``` mermaid
+flowchart TD
+    A["Developer submits SQL migration"] --> B["Parse SQL migration"]
+    B --> C["Identify affected database objects"]
+    C --> D["Agent creates inspection plan"]
+
+    D --> E["Inspect PostgreSQL catalogs"]
+    D --> F["Inspect query statistics"]
+    D --> G["Search application repository"]
+    D --> H["Retrieve migration documentation"]
+
+    E --> I["Correlate collected evidence"]
+    F --> I
+    G --> I
+    H --> I
+
+    I --> J{"Breaking changes or operational risks?"}
+
+    J -->|No detected risks| K["Generate migration assessment"]
+    J -->|Risks detected| L["Generate safer migration proposal"]
+
+    L --> M["Run sandbox validation"]
+    M --> N["Compare EXPLAIN plans and validation results"]
+    N --> O["Reflect and revise proposal"]
+    O --> K
+
+    K --> P["Present evidence and risk report"]
+    P --> Q{"Human approval"}
+    Q -->|Reject| R["Close or revise proposal"]
+    Q -->|Approve| S["Create draft GitHub PR/comment"]
+    S --> T["Developer performs final review and deployment"]
+```
+## Critical Constraints
+
+1. Production database access must remain strictly read-only.
+2. All experimental SQL execution must occur in an isolated sandbox.
+3. The agent must never autonomously execute production DDL.
+4. SQL AST validation must be supplemented by database permissions and infrastructure isolation.
+5. Every detected hazard must have supporting evidence or be explicitly marked as an unverified risk.
+6. Missing telemetry must not be represented as proof of safety.
+7. Human approval is mandatory before any GitHub PR or review comment is created.
+8. Sandbox results must disclose differences between the test environment and production.
+
+## Key design constraints
+
+- Deterministic parsing/risk rules; LLM for bounded planning and explanation only.
+- Production inspection is read-only and uses fixed query templates.
+- Candidate DDL is executed only in a disposable network-isolated sandbox after user approval.
+- MVP uses plain `EXPLAIN (FORMAT JSON)`, never `EXPLAIN ANALYZE`.
+- Tenant isolation is enforced by application authorization, composite foreign keys, RLS and tenant-scoped checkpoints.
+- GitHub draft PR is a Tier-3 action requiring durable LangGraph interrupt approval.
+- Vector search is deferred until a retrieval benchmark proves it is necessary.
+
+## Documentation
+
+- `docs/constitution.md` — rules and architecture principles.
+- `AGENTS.md` — coding-agent startup, quality gates and escalation rules.
+- `docs/spec.md` — MVP feature specification and acceptance criteria.
+- `docs/architecture.md` — system boundaries, data model, RLS, MCP and graph state.
+- `docs/security.md` — threat model, tenant isolation and action controls.
+- `docs/evaluation.md` — benchmark data, metrics and CI release gates.
+- `docs/plan.md` — phased implementation and verification gates.
+- `docs/portfolio.md` — interview/demo positioning and honest limitations.
