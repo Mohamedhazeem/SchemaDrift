@@ -1,6 +1,6 @@
 # ADR-0001 — Retention, approval expiry, and notification egress reconciliation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-02
 - **Decision owners:** Backend lead, DBA, Security
 - **Related spec/tasks:** spec.md FR-035, FR-045, FR-046; tasks.md T086, T095, T085
@@ -72,6 +72,6 @@ Revert this ADR and the `docs/security.md` §9 change; no data migration require
 
 ## Approval record
 
-- **Human approver:** <pending>
-- **Approval date:** <pending>
-- **Evidence/PR:** <pending>
+- **Human approver:** Mohamedhazeem (project owner)
+- **Approval date:** 2026-12-02
+- **Evidence/PR:** Approved via the /speckit workflow (this ADR); PR link to be attached on commit.
