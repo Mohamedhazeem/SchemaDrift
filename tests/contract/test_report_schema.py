@@ -192,6 +192,48 @@ def test_build_report_allows_unknown_destructive_finding_without_evidence() -> N
     assert report.findings[0].status is FindingStatus.UNKNOWN
 
 
+def test_build_report_includes_sandbox_results() -> None:
+    sandbox_results = {
+        "status": "complete",
+        "indicative": True,
+        "environment_differences": [
+            {"kind": "version", "target": "18.7", "sandbox": "18.7"},
+            {"kind": "settings", "detail": "work_mem differs"},
+        ],
+        "statements": [{"index": 0, "plan_status": "plain_plan_only"}],
+    }
+    report = _build(sandbox_results=sandbox_results)
+    data = report.to_dict()
+    assert data["sandbox_results"] == sandbox_results
+    _validate(data, _load_schema())
+
+
+def test_build_report_sandbox_results_defaults_to_none() -> None:
+    report = build_report(
+        schema_version="1.0.0",
+        analysis_id=_ID_A,
+        status=ReportStatus.COMPLETE,
+        summary={"findings": 1},
+        overall_risk="high",
+        findings=(_typed_finding(),),
+        evidence=(),
+        coverage={"repository": "full"},
+        limitations=(),
+        snapshot_ids={"repository_commit": "deadbeef"},
+        proposed_plan=None,
+        approval_history=(),
+        audit_refs=("audit-1",),
+        content_hash=_HASH,
+    )
+    assert report.sandbox_results is None
+    _validate(report.to_dict(), _load_schema())
+
+
+def test_build_report_rejects_non_mapping_sandbox_results() -> None:
+    with pytest.raises(ValueError):
+        _build(sandbox_results=["not", "a", "mapping"])
+
+
 def test_build_report_rejects_invalid_status_value() -> None:
     with pytest.raises(ValueError):
         _build(status="complete")

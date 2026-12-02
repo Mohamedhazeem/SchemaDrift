@@ -147,6 +147,13 @@ def _validate_finding(finding: Finding) -> None:
         )
 
 
+def _validate_sandbox_results(sandbox_results: Mapping[str, Any] | None) -> None:
+    if sandbox_results is None:
+        return
+    if not isinstance(sandbox_results, Mapping):
+        raise ValueError("sandbox_results must be a mapping or null")
+
+
 def build_report(
     *,
     schema_version: str,
@@ -160,13 +167,14 @@ def build_report(
     limitations: Sequence[str],
     snapshot_ids: Mapping[str, Any],
     proposed_plan: Mapping[str, Any] | None,
-    sandbox_results: Mapping[str, Any] | None,
+    sandbox_results: Mapping[str, Any] | None = None,
     approval_history: Sequence[Mapping[str, Any]],
     audit_refs: Sequence[str],
     content_hash: str,
 ) -> Report:
     if not isinstance(status, ReportStatus):
         raise ValueError(f"invalid report status: {status!r}")
+    _validate_sandbox_results(sandbox_results)
     checked = tuple(findings)
     for finding in checked:
         _validate_finding(finding)

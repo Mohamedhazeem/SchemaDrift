@@ -67,6 +67,10 @@ export interface Finding {
   unresolvedAssumptions: string[];
 }
 
+export interface SandboxResults {
+  [key: string]: unknown;
+}
+
 export interface Report {
   schemaVersion: string;
   analysisId: string;
@@ -79,7 +83,7 @@ export interface Report {
   limitations: string[];
   snapshotIds: Record<string, unknown>;
   proposedPlan: Record<string, unknown> | null;
-  sandboxResults: Record<string, unknown> | null;
+  sandboxResults: SandboxResults | null;
   approvalHistory: Record<string, unknown>[];
   auditRefs: string[];
   contentHash: string;

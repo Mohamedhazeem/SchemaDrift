@@ -2,7 +2,14 @@
 
 import { useState } from "react";
 
-import type { AnalysisResponse, Evidence, Finding, Report, ReportStatus } from "./types";
+import type {
+  AnalysisResponse,
+  Evidence,
+  Finding,
+  Report,
+  ReportStatus,
+  SandboxResults,
+} from "./types";
 
 const STATUS_LABEL: Record<ReportStatus | "queued" | "running", string> = {
   complete: "Complete",
@@ -102,6 +109,75 @@ function FindingRow({
   );
 }
 
+const SANDBOX_DISCLAIMER =
+  "Sandbox results are indicative, not a benchmark or proof of production safety/performance.";
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function asText(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function SandboxResultsSection({ sandbox }: { sandbox: SandboxResults }) {
+  const differences = asArray(sandbox.environmentDifferences)
+    .map(asRecord)
+    .filter((item): item is Record<string, unknown> => item !== null);
+  const statements = asArray(sandbox.statements)
+    .map(asRecord)
+    .filter((item): item is Record<string, unknown> => item !== null);
+
+  return (
+    <section data-indicative="true">
+      <h3>Sandbox results</h3>
+      <p role="note">{SANDBOX_DISCLAIMER}</p>
+      {differences.length > 0 ? (
+        <>
+          <h4>Environment differences</h4>
+          <ul>
+            {differences.map((difference, index) => {
+              const kind = asText(difference.kind) ?? "difference";
+              const target = asText(difference.target);
+              const sandboxValue = asText(difference.sandbox);
+              const detail = asText(difference.detail);
+              return (
+                <li key={`${kind}-${index}`}>
+                  {kind}: target {target ?? "unknown"}, sandbox {sandboxValue ?? "unknown"}
+                  {detail === null ? "" : ` · ${detail}`}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+      {statements.length > 0 ? (
+        <>
+          <h4>Per-statement plan status</h4>
+          <ul>
+            {statements.map((statement, index) => {
+              const label =
+                asText(statement.statement) ??
+                `Statement ${asText(statement.index) ?? String(index + 1)}`;
+              const planStatus =
+                asText(statement.planStatus) ?? asText(statement.plan_status) ?? "unknown";
+              return (
+                <li key={`${label}-${index}`}>
+                  {label}: {planStatus}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function ReportBody({ report }: { report: Report }) {
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string | null>(null);
   const activeEvidenceId = selectedEvidenceId ?? report.evidence[0]?.id ?? null;
@@ -140,6 +216,7 @@ function ReportBody({ report }: { report: Report }) {
         Target major: {String(targetMajor)}
         {statements === undefined ? "" : ` · statements: ${statements}`}
       </p>
+      {report.sandboxResults ? <SandboxResultsSection sandbox={report.sandboxResults} /> : null}
       <h3>Limitations</h3>
       <ul>
         {report.limitations.map((limitation) => (

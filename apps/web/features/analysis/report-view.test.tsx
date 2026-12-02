@@ -134,3 +134,46 @@ describe("ReportView findings and evidence", () => {
     expect(html).not.toContain("postgres://admin");
   });
 });
+
+describe("ReportView sandbox results", () => {
+  const sandboxResults = {
+    status: "complete",
+    indicative: true,
+    environmentDifferences: [
+      { kind: "version", target: "18.7", sandbox: "18.7" },
+      { kind: "settings", detail: "work_mem differs" },
+      { kind: "fixture", detail: "synthetic rows only" },
+    ],
+    statements: [
+      { index: 0, statement: "ALTER TABLE users DROP COLUMN legacy_flag", planStatus: "plain_plan_only" },
+    ],
+  };
+
+  function withSandbox(): AnalysisResponse {
+    return {
+      ...analysis,
+      report: { ...report, sandboxResults },
+    };
+  }
+
+  it("renders the indicative-only banner and never claims production proof", () => {
+    const html = renderToStaticMarkup(createElement(ReportView, { analysis: withSandbox() }));
+    expect(html).toContain("indicative");
+    expect(html).toContain("not a benchmark or proof of production safety/performance");
+    expect(html).not.toContain("production-safe");
+    expect(html).not.toContain("verified safe in production");
+  });
+
+  it("lists environment differences and per-statement plan status", () => {
+    const html = renderToStaticMarkup(createElement(ReportView, { analysis: withSandbox() }));
+    expect(html).toContain("version");
+    expect(html).toContain("settings");
+    expect(html).toContain("fixture");
+    expect(html).toContain("plain_plan_only");
+  });
+
+  it("omits the sandbox section when no sandbox results are present", () => {
+    const html = renderToStaticMarkup(createElement(ReportView, { analysis }));
+    expect(html).not.toContain("not a benchmark or proof of production safety/performance");
+  });
+});
