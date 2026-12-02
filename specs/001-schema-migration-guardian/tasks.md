@@ -163,13 +163,13 @@
 
 **Independent Test**: Search snapshot for identifier; each hit has commit/path/line/match type, or explicit "no reference found".
 
-- [ ] T057 [P] [US3] Contract test for `search_repository_symbols` in `tests/contract/test_repo_search.py`
-- [ ] T058 [P] [US3] Integration test for safe ZIP import (traversal/symlink/bomb) in `tests/integration/test_archive.py`
-- [ ] T059 [P] [US3] Create `RepositorySnapshot`/`RepositoryFile`/`RepositorySymbol` entities in `packages/python/src/schemadrift_core/domain/repository.py`
+- [X] T057 [P] [US3] Contract test for `search_repository_symbols` in `tests/contract/test_repo_search.py`
+- [X] T058 [P] [US3] Integration test for safe ZIP import (traversal/symlink/bomb) in `tests/integration/test_archive.py`
+- [X] T059 [P] [US3] Create `RepositorySnapshot`/`RepositoryFile`/`RepositorySymbol` entities in `packages/python/src/schemadrift_core/domain/repository.py`
 - [ ] T060 [US3] Implement GitHub App read-only snapshot + safe ZIP import in `apps/api/src/schemadrift/infrastructure/repository_source.py`
-- [ ] T061 [US3] Implement symbol index (composite hash keys) in `apps/mcp/src/schemadrift_mcp/tools/repository.py`
-- [ ] T062 [US3] Implement runbook FTS/BM25 retriever in `apps/mcp/src/schemadrift_mcp/tools/runbooks.py`
-- [ ] T063 [US3] Add redaction + content hashing for snippets in `packages/python/src/schemadrift_core/analysis/evidence/redaction.py`
+- [X] T061 [US3] Implement symbol index (composite hash keys) in `apps/mcp/src/schemadrift_mcp/tools/repository.py`
+- [X] T062 [US3] Implement runbook FTS/BM25 retriever in `apps/mcp/src/schemadrift_mcp/tools/runbooks.py`
+- [X] T063 [US3] Add redaction + content hashing for snippets in `packages/python/src/schemadrift_core/analysis/evidence/redaction.py`
 
 **Checkpoint**: US3 functional.
 
