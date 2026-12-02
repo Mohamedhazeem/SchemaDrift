@@ -4,6 +4,58 @@
 
 SchemaDrift is an agentic database reliability engineer that analyzes proposed PostgreSQL schema migrations, identifies breaking changes and operational risks, traces their impact across application code and database telemetry, and generates safer, testable migration plans for human approval.
 
+> **Status: scaffold only.** This repository currently contains the Phase 1 monorepo
+> scaffold (T001–T012). **No production database integration exists yet.** There is no
+> production DB connector, no write/DDL tool, no arbitrary SQL endpoint, and no
+> `EXPLAIN ANALYZE` path. The API, MCP server, and sandbox runner are minimal process
+> skeletons; business logic arrives in later phases.
+
+## Local development setup
+
+Prerequisites: `uv`, Python 3.13.17, Node.js 24 LTS, and Docker with Compose (Docker is
+only needed for the local PostgreSQL container).
+
+```bash
+# Backend toolchain (creates .venv from pyproject.toml / uv.lock)
+uv sync --all-groups
+
+# Local PostgreSQL 18.7 (named volume + healthcheck + app roles bootstrap)
+docker compose -f infra/compose/docker-compose.yml up -d postgres
+
+# API (background)
+uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src
+
+# Frontend (separate terminal)
+cd apps/web
+npm ci
+npm run dev
+```
+
+Health endpoints: `GET http://localhost:8000/health/live` and
+`GET http://localhost:8000/health/ready` (readiness only reports whether a local
+`DATABASE_URL` is configured; it does not probe any external target database).
+
+Verify the scaffold locally:
+
+```bash
+uv run ruff check apps/api apps/mcp packages/python
+uv run ruff format --check apps/api apps/mcp packages/python
+uv run mypy apps/api/src apps/mcp/src packages/python/src
+uv run pytest -q
+cd apps/web && npm run lint && npm run typecheck && npm run test -- --run && npm run build
+```
+
+## CI enforcement checks
+
+The following deterministic, stdlib-only checks run in CI (see `.github/workflows/ci.yml`);
+they make no database, network, or model call:
+
+- `uv run python scripts/ci/check_migrations.py` — static policy checks for `db/migrations/*.sql`.
+- `uv run python scripts/ci/check_no_production_write_tools.py` — scans source for forbidden production-write capabilities.
+- `uv run python scripts/ci/check_docs.py` — documentation consistency checks.
+
+Development for this repository happens on the `001-schema-migration-guardian` feature branch.
+
 ## Core Problem & Target Users
 
 Database schema changes can introduce production incidents even when the migration appears syntactically correct.
