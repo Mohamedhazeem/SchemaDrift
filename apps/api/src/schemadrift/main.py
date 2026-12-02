@@ -3,7 +3,11 @@ from typing import TypedDict
 
 from fastapi import FastAPI
 
+from schemadrift.api.routers import analyses, events
+
 app = FastAPI(title="SchemaDrift API", version="0.0.0")
+app.include_router(analyses.router)
+app.include_router(events.router)
 
 
 class HealthStatus(TypedDict):
