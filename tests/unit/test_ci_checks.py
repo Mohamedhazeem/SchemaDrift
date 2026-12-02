@@ -45,6 +45,27 @@ def test_migrations_reject_forbidden_artifact(tmp_path: Path, content: str, rule
     assert any(rule in finding for finding in checker.check(tmp_path))
 
 
+def test_mig006_allows_approval_transition_column_update(tmp_path: Path) -> None:
+    checker = _load("check_migrations")
+    _write(
+        tmp_path,
+        "db/migrations/0001_grant.sql",
+        "GRANT UPDATE (decision, decided_by, decided_at) ON app.approvals "
+        "TO schemadrift_approval_transition;\n",
+    )
+    assert checker.check(tmp_path) == []
+
+
+def test_mig006_rejects_app_update_on_approvals(tmp_path: Path) -> None:
+    checker = _load("check_migrations")
+    _write(
+        tmp_path,
+        "db/migrations/0001_bad.sql",
+        "GRANT UPDATE (decision) ON app.approvals TO schemadrift_app;\n",
+    )
+    assert any("MIG006" in finding for finding in checker.check(tmp_path))
+
+
 def test_migrations_reject_bad_name_gap_and_empty(tmp_path: Path) -> None:
     checker = _load("check_migrations")
     _write(tmp_path, "db/migrations/init.sql", "SELECT 1;\n")

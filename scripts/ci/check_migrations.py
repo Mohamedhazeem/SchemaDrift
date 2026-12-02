@@ -13,8 +13,12 @@ CREATE_ROLE = re.compile(r"\bCREATE\s+ROLE\b", re.IGNORECASE)
 LOGIN = re.compile(r"\bLOGIN\b", re.IGNORECASE)
 PRIVILEGED_ATTRIBUTE = re.compile(r"\b(SUPERUSER|BYPASSRLS|CREATEDB|CREATEROLE)\b", re.IGNORECASE)
 GRANT = re.compile(r"\bGRANT\b", re.IGNORECASE)
-WRITE_PRIVILEGE = re.compile(r"\b(UPDATE|DELETE|TRUNCATE)\b", re.IGNORECASE)
+WRITE_PRIVILEGE = re.compile(r"\b(UPDATE|DELETE|TRUNCATE|ALL)\b", re.IGNORECASE)
 AUDIT_TABLE = re.compile(r"\b\w*(audit|approval)\w*\b", re.IGNORECASE)
+APPROVAL_TRANSITION_UPDATE = re.compile(
+    r"GRANT\s+UPDATE\s*\(\s*[^()]*?\S\s*\)\s+ON\s+app\.approvals\s+TO\s+schemadrift_approval_transition",
+    re.IGNORECASE,
+)
 LINE_COMMENT = re.compile(r"--[^\n]*")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 
@@ -33,6 +37,13 @@ def _relative(root: Path, path: Path) -> str:
 def _line_of(text: str, needle: str) -> int:
     offset = text.find(needle)
     return text.count("\n", 0, offset) + 1 if offset >= 0 else 1
+
+
+def _is_approval_transition_update(statement: str) -> bool:
+    """Allow only GRANT UPDATE (<cols>) ON app.approvals TO schemadrift_approval_transition."""
+    normalized = " ".join(statement.split())
+    match = APPROVAL_TRANSITION_UPDATE.fullmatch(normalized)
+    return match is not None
 
 
 def check(root: Path) -> list[str]:
@@ -77,6 +88,7 @@ def check(root: Path) -> list[str]:
                 GRANT.search(statement)
                 and WRITE_PRIVILEGE.search(statement)
                 and AUDIT_TABLE.search(statement)
+                and not _is_approval_transition_update(statement)
             ):
                 findings.append(f"MIG006 {rel}:{marker} write GRANT on audit table is forbidden")
 
