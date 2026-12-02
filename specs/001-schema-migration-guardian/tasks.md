@@ -181,13 +181,13 @@
 
 **Independent Test**: Approve Tier-2 → capped run (2 CPU/4 GB/10 min) → plain plan → destroyed.
 
-- [ ] T064 [P] [US5] Contract test for `explain_candidate_plan` in `tests/contract/test_sandbox.py`
-- [ ] T065 [P] [US5] Integration test for no production route + reaper cleanup in `tests/integration/test_sandbox.py`
-- [ ] T066 [P] [US5] Create `SandboxRun` + `MigrationProposal` entities in `packages/python/src/schemadrift_core/domain/sandbox.py`
-- [ ] T067 [US5] Implement Tier-2 approval flow (`interrupt()`) in `apps/api/src/schemadrift/agent/graph.py`
-- [ ] T068 [US5] Implement sandbox runner (fixed image, caps, no egress) in `apps/sandbox-runner/src/runner.py`
-- [ ] T069 [US5] Enforce AST allowlist + fail-closed on ANALYZE in `apps/sandbox-runner/src/policy.py`
-- [ ] T070 [US5] Implement TTL reaper in `apps/sandbox-runner/src/reaper.py`
+- [X] T064 [P] [US5] Contract test for `explain_candidate_plan` in `tests/contract/test_sandbox.py`
+- [X] T065 [P] [US5] Integration test for no production route + reaper cleanup in `tests/integration/test_sandbox.py`
+- [X] T066 [P] [US5] Create `SandboxRun` + `MigrationProposal` entities in `packages/python/src/schemadrift_core/domain/sandbox.py`
+- [X] T067 [US5] Implement Tier-2 approval flow (`interrupt()`) in `apps/api/src/schemadrift/agent/graph.py`
+- [X] T068 [US5] Implement sandbox runner (fixed image, caps, no egress) in `apps/sandbox-runner/src/runner.py`
+- [X] T069 [US5] Enforce AST allowlist + fail-closed on ANALYZE in `apps/sandbox-runner/src/policy.py`
+- [X] T070 [US5] Implement TTL reaper in `apps/sandbox-runner/src/reaper.py`
 
 **Checkpoint**: US5 functional.
 
