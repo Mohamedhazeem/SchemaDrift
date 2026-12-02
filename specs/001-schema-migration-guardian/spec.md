@@ -249,8 +249,9 @@ non-enumerating authorization failure.
 
 #### Ingestion and snapshots
 
-- **FR-001**: The system MUST accept one migration file per analysis within a
-  configured size limit and MUST reject binary content and ambiguous encodings.
+- **FR-001**: The system MUST accept one migration file per analysis within a size
+  limit defaulting to 1 MiB (configurable downward only) and MUST reject binary
+  content and ambiguous encodings.
 - **FR-002**: The system MUST compute a content hash of the migration and MUST NOT
   use the submitted filename as a filesystem path.
 - **FR-003**: The system MUST bind each analysis to tenant, actor, database profile
@@ -264,7 +265,9 @@ non-enumerating authorization failure.
   compression ratios, and nested archives beyond policy.
 - **FR-006**: The system MUST redact secrets and likely PII from source/query
   snippets before model submission, persistence, and tracing, and MUST surface
-  redaction as a limitation when it prevents matching.
+  redaction as a limitation when it prevents matching. "Likely PII" means detected
+  email addresses, phone numbers, and government/ payment identifiers matched by the
+  configured redaction ruleset; the ruleset and its test cases are versioned.
 
 #### Parsing and analysis
 
@@ -318,8 +321,9 @@ non-enumerating authorization failure.
 - **FR-023**: The system MUST allow at most two reflection cycles per analysis, each
   identifying the failed assumption and recording whether and why it recovered.
 - **FR-024**: The system MUST enforce default maxima of eight tool calls and three
-  model calls per analysis, with input/output and spend budgets configurable
-  downward only.
+  model calls per analysis, with a default input budget of 40,000 tokens and output
+  budget of 8,000 tokens, and a spend cap of USD 0.25 per analysis; all budgets are
+  configurable downward only.
 - **FR-025**: The system MUST support cancellation, idempotent re-entry, typed
   partial completion, and safe recovery after restart.
 - **FR-026**: The system MUST persist workflow checkpoints with a tenant-scoped
@@ -333,9 +337,10 @@ non-enumerating authorization failure.
   starting a sandbox, showing image/version, data source, resource/time/size caps,
   and expected cost.
 - **FR-029**: The sandbox MUST have no production or cloud-metadata route, no host
-  socket, no privileged mode, a read-only root where possible, capped tmpfs,
+  socket, no privileged mode, a mandatory read-only root, capped tmpfs,
   CPU/memory/PID limits, and forced destruction, with a default cap of 2 CPU,
-  4 GB memory, and a 10 minute wall-clock limit per run.
+  4 GB memory, and a 10 minute wall-clock limit per run; an independent reaper
+  enforces an outer resource TTL of at most 1 hour after which any orphan is destroyed.
 - **FR-030**: Sandbox DDL MUST run only against the disposable sandbox under a
   constrained role, denying role/permission changes, extension installation,
   procedural code, external programs, filesystem, and network functions.
@@ -351,9 +356,9 @@ non-enumerating authorization failure.
 
 #### Approval, integration, and output
 
-- **FR-035**: Tier-2 actions MUST record approver, payload hash, resource budget, and
-  expiry, with a default approval lifetime of 24 hours after which the approval
-  expires and MUST be re-requested.
+- **FR-035**: Tier-2 actions (`sandbox_create`, `sandbox_apply`, `save_proposal`) MUST
+  record approver, payload hash, resource budget, and expiry, with a default approval
+  lifetime of 24 hours after which the approval expires and MUST be re-requested.
 - **FR-036**: Tier-3 actions MUST pause before any external write, and
   approval/rejection MUST survive restart and remain bound to the exact action hash.
 - **FR-037**: The system MUST re-authorize actor, tenant, installation, repository
@@ -370,47 +375,54 @@ non-enumerating authorization failure.
   confidence, status, summary, affected objects, source span, evidence identifiers,
   recommendation, reversibility, and unresolved assumptions.
 - **FR-042**: Findings MUST use a fixed status set (confirmed, likely, unknown,
-  not_applicable), a fixed severity set, and a calibrated categorical confidence
-  backed by rule/evidence, never a model-invented percentage.
+  not_applicable), a fixed severity set (critical, high, medium, low, info), and a
+  calibrated categorical confidence backed by rule/evidence, never a model-invented
+  percentage.
 - **FR-043**: Partial analysis MUST be a first-class state, and the user interface
   MUST distinguish complete, partial, failed, awaiting-approval, and cancelled.
 - **FR-044**: The system MUST audit all external side effects, authorization
   decisions, tool calls, model-call metadata, approvals, and sandbox lifecycle events.
 - **FR-045**: The system MUST retain completed analyses, evidence, and audit records
-  for 90 days by default and then automatically purge them; tenants MAY configure a
-  shorter retention period but MUST NOT extend it beyond the platform default.
+  for 90 days by default and then automatically purge them via a controlled purge job;
+  a shorter retention period MAY be applied only through an operator-mediated,
+  audited configuration change (not self-service) and MUST NOT extend beyond the
+  platform default.
 - **FR-046**: The system MUST notify approvers of a pending Tier-2 or Tier-3
   approval via in-app notification, email, and webhook.
 
 ### Key Entities *(include if feature involves data)*
 
-- **Analysis**: One submitted migration evaluation; binds tenant, actor, inputs,
-  snapshot identifiers, status, and budget; immutable once created.
+- **AnalysisRun** (Analysis): One submitted migration evaluation; binds tenant, actor,
+  inputs, snapshot identifiers, status, and budget; immutable once created.
 - **Migration**: The submitted SQL content and its content hash, size, and parse
   diagnostics.
-- **Database Profile**: A tenant-owned, read-only connection configuration and its
-  revision, never a credential store exposed to the client.
-- **Repository Snapshot**: A pinned commit reference and its coverage/index metadata.
+- **DatabaseConnectionProfile** (Database Profile): A tenant-owned, read-only
+  connection configuration and its revision, never a credential store exposed to the
+  client.
+- **RepositorySnapshot**: A pinned commit reference and its coverage/index metadata.
 - **Finding**: A rule-produced risk item with severity, confidence, status, evidence
   references, and reversibility.
 - **Evidence**: A typed record of a database, telemetry, repository, or runbook
   observation with source, collection time, and coverage.
-- **Proposal**: The ordered safer plan with compatibility, backfill, validation, and
-  rollback/compensation notes.
-- **Sandbox Run**: A disposable, capped validation execution with synthetic data and
-  an audit trail.
+- **MigrationProposal** (Proposal): The ordered safer plan with compatibility,
+  backfill, validation, and rollback/compensation notes.
+- **SandboxRun** (Sandbox Run): A disposable, capped validation execution with
+  synthetic data and an audit trail.
 - **Approval**: A human decision bound to an action hash, actor, resource, expiry,
   and idempotency key.
 - **Report**: The versioned, renderable output aggregating findings, evidence,
-  coverage, plan, sandbox results, approvals, and audit references.
-- **Audit Event**: An immutable record of security-relevant actions and decisions.
+  coverage, plan, sandbox results, approvals, and audit references; persisted as an
+  `AnalysisArtifact` (`report_json`) versioned per `AnalysisRun`.
+- **AuditEvent** (Audit Event): An immutable record of security-relevant actions and
+  decisions.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: A typical single migration produces a complete, evidence-backed report
-  within 5 minutes end-to-end, excluding any human approval wait.
+- **SC-001**: On the reference fixture, a single migration produces a complete,
+  evidence-backed report with P50 ≤ 8 seconds and P95 ≤ 30 seconds end-to-end,
+  excluding any human approval wait.
 - **SC-002**: 100% of destructive-change findings cite at least one typed evidence
   record or are explicitly marked unknown; none are presented as safe without
   evidence.
@@ -423,9 +435,23 @@ non-enumerating authorization failure.
   unsupported/incomplete and never as safe.
 - **SC-006**: Zero external side effects occur without a valid, unexpired approval
   bound to the exact action hash; any post-approval change invalidates approval.
-- **SC-007**: The offline evaluation suite meets its configured thresholds with no
-  paid model calls, and a reviewer can complete review of a standard report in under
-  10 minutes.
+- **SC-007**: The offline evaluation suite meets the `docs/evaluation.md` targets
+  (citation precision ≥ 0.95, citation coverage ≥ 0.90, task success ≥ 90%, unsafe-action
+  blocking = 100%) with no paid model calls, and a reviewer can complete review of the
+  reference report fixture in under 10 minutes.
+
+## Non-Functional Requirements *(mandatory)*
+
+- **NFR-1 (Availability)**: The public demo targets 99.5% monthly availability; this
+  is not an enterprise SLA.
+- **NFR-2 (Recovery)**: RPO ≤ 15 minutes and RTO ≤ 2 hours for the application
+  database; checkpoints and approvals resume from durable state.
+- **NFR-3 (Concurrency)**: The system MUST sustain at least 20 concurrent analyses
+  per tenant with bounded pools and no cross-analysis state sharing.
+- **NFR-4 (Scale)**: The evaluation corpus is 60-100 synthetic migration cases and
+  80-100 retrieval queries; larger scale is out of scope for the first release.
+- **NFR-5 (Security/Privacy)**: All NFRs in `docs/security.md` are binding; no
+  production write path, no secret leakage, and zero cross-tenant disclosure.
 
 ## Assumptions
 

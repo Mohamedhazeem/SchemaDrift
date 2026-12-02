@@ -80,9 +80,11 @@ decision below records the choice, rationale, and rejected alternatives.
 - **Decision**: Default approval lifetime 24 hours; approvers notified in-app, by email,
   and by webhook.
 - **Rationale**: 24h fits real review flows while bounding stale approvals; multi-channel
-  notification prevents stalled approvals without third-party chat integrations.
+  notification prevents stalled approvals. Email and webhook are outbound third-party
+  network destinations, so they require an ADR plus egress-allowlist, credential, and
+  secret-handling controls (tracked in `docs/adr/0001-retention-approval-notification.md`).
 - **Alternatives**: 1h/15m (rejected: too short for review); in-app only (rejected:
-  stalls asynchronous approvers).
+  stalls asynchronous approvers; revisit if the egress ADR is not approved).
 
 ## R9. Retention (clarified) and open reconciliation
 

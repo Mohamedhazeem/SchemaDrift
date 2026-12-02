@@ -56,7 +56,8 @@ model. All tenant-owned tables carry `tenant_id` and RLS (`ENABLE`+`FORCE`).
 ### AnalysisRun (aggregate root)
 - `(tenant_id, id)` PK; `project_id`, `database_profile_id`, `repository_snapshot_id`,
   `requested_by`, `migration_artifact_ref`, `migration_sha256`, `parser_version`,
-  `rule_set_version`, `model_config_version`, `postgres_server_version`,
+  `rule_set_version`, `runbook_index_version`, `model_config_version`,
+  `postgres_server_version`,
   `thread_id` = `<tenant_uuid>:<analysis_uuid>` (unique per tenant),
   `status` ∈ {queued, running, partial, complete, awaiting_approval, failed, cancelled},
   `error_code`, `coverage jsonb`.
@@ -65,6 +66,16 @@ model. All tenant-owned tables carry `tenant_id` and RLS (`ENABLE`+`FORCE`).
 ### AnalysisArtifact
 - `artifact_kind` ∈ {migration_sql, repo_manifest, report_json, sandbox_log, plan_json};
   `object_ref`, `sha256`, `byte_size`, `content_type`, `redaction_state`.
+
+### Migration
+- `(tenant_id, id)` PK; `analysis_id` (FK), `content_ref` (object store), `sha256`,
+  `byte_size`, `encoding`, `parse_diagnostics jsonb` (parser version, warnings).
+- One-to-one with `AnalysisRun`; content is immutable.
+
+### Report
+- `(tenant_id, id)` PK; `analysis_id` (FK), `version` (>0), `report_json`,
+  `content_hash`, `status` ∈ {complete, partial, failed, awaiting_approval, cancelled}.
+- Persisted as an `AnalysisArtifact` (`report_json`); versioned per `AnalysisRun`.
 
 ### Evidence
 - `evidence_type` ∈ {migration_ast, catalog, query_stat, activity_snapshot,
@@ -89,8 +100,8 @@ model. All tenant-owned tables carry `tenant_id` and RLS (`ENABLE`+`FORCE`).
 ### SandboxRun
 - `fixture_id`, `postgres_image_digest`,
   `status` ∈ {queued, provisioning, running, succeeded, partial, failed, destroyed},
-  `resource_limits jsonb` (default 2 CPU / 4 GB / 10 min), `environment_fingerprint`,
-  `cleanup_deadline`, `destroyed_at`.
+  `resource_limits jsonb` (default 2 CPU / 4 GB / 10 min wall-clock; outer TTL ≤ 1h),
+  `environment_fingerprint`, `cleanup_deadline`, `destroyed_at`.
 
 ### Approval
 - `action_type` ∈ {sandbox_create, sandbox_apply, save_proposal, github_draft_pr};

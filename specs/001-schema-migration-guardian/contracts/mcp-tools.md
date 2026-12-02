@@ -1,9 +1,11 @@
 # MCP Tool Catalog — 001-schema-migration-guardian
 
-All tools are read-only, tenant/analysis-scoped, authenticated with an audience-bound
-service token, and dispatched to fixed application services. The server never accepts
-arbitrary SQL. Each tool has a pinned name/version/description hash, tier, scope,
-timeout, output cap, and retryability class in the reviewed manifest.
+All tools are read-only with respect to the **target** database (no target writes or
+DDL), tenant/analysis-scoped, authenticated with an audience-bound service token, and
+dispatched to fixed application services. The server never accepts arbitrary SQL.
+`explain_candidate_plan` executes the candidate DDL only inside the disposable sandbox,
+never against the target. Each tool has a pinned name/version/description hash, tier,
+scope, timeout, output cap, and retryability class in the reviewed manifest.
 
 | Tool | Tier | Purpose | Key inputs | Retryable |
 |---|---|---|---|---|

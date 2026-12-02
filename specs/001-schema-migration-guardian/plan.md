@@ -70,7 +70,7 @@ specs/001-schema-migration-guardian/
 ├── data-model.md        # Phase 1 output
 ├── quickstart.md        # Phase 1 output
 ├── contracts/           # Phase 1 output
-└── tasks.md             # Phase 2 output (/speckit.tasks - not created here)
+└── tasks.md             # Phase 2 output (created by /speckit.tasks)
 ```
 
 ### Source Code (repository root)
@@ -83,6 +83,7 @@ apps/
 └── sandbox-runner/      # privileged boundary: src/, tests/
 packages/
 ├── python/src/schemadrift_core/   # domain/, application/ports/, analysis/{parser,rules,evidence}/, contracts/
+├── python/src/schemadrift_eval/   # smoke/retrieval/scenarios/full evaluation harness
 └── contracts/                     # generated JSON Schema/OpenAPI
 db/{migrations,roles,query_templates,fixtures}/
 evals/{golden,smoke,scenarios,reports}/
