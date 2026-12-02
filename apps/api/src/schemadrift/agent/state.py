@@ -71,16 +71,12 @@ def new_analysis_state(tenant_id: UUID, analysis_id: UUID) -> AnalysisState:
 
 def assert_isolated(state: AnalysisState, tenant_id: UUID, analysis_id: UUID) -> None:
     if state.tenant_id != tenant_id or state.analysis_id != analysis_id:
-        raise CrossAnalysisMemoryError(
-            "state does not belong to the requested tenant/analysis"
-        )
+        raise CrossAnalysisMemoryError("state does not belong to the requested tenant/analysis")
 
 
 def bind_index(state: AnalysisState, index: VersionedIndex) -> AnalysisState:
     if index.tenant_id != state.tenant_id:
-        raise CrossAnalysisMemoryError(
-            "cannot bind an index owned by another tenant"
-        )
+        raise CrossAnalysisMemoryError("cannot bind an index owned by another tenant")
     return AnalysisState(
         tenant_id=state.tenant_id,
         analysis_id=state.analysis_id,
