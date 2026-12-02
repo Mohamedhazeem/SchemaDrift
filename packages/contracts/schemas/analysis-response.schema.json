@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemadrift.local/contracts/analysis-response.schema.json",
+  "title": "AnalysisResponse",
+  "version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["analysis_id", "tenant_id", "project_id", "status", "created_at"],
+  "properties": {
+    "analysis_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenant_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "project_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "running",
+        "partial",
+        "complete",
+        "awaiting_approval",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "error_code": {
+      "type": ["string", "null"]
+    },
+    "coverage": {
+      "type": "object"
+    },
+    "report": {
+      "type": ["object", "null"]
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemadrift.local/contracts/evidence.schema.json",
+  "title": "Evidence",
+  "version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "analysis_id",
+    "evidence_type",
+    "source_ref",
+    "observed_at",
+    "content_hash",
+    "validity"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "analysis_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "evidence_type": {
+      "type": "string",
+      "enum": [
+        "migration_ast",
+        "catalog",
+        "query_stat",
+        "activity_snapshot",
+        "repository_reference",
+        "runbook",
+        "sandbox_plan",
+        "rule_calculation"
+      ]
+    },
+    "source_ref": {
+      "type": "object"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source_version": {
+      "type": ["string", "null"]
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "redacted_excerpt": {
+      "type": ["string", "null"]
+    },
+    "structured_value": {
+      "type": "object"
+    },
+    "validity": {
+      "type": "string",
+      "enum": ["valid", "partial", "stale", "conflicted", "invalid"]
+    }
+  }
+}

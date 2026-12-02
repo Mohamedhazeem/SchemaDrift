@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemadrift.local/contracts/analysis-request.schema.json",
+  "title": "AnalysisRequest",
+  "version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project_id",
+    "database_profile_id",
+    "migration_sha256",
+    "migration_filename",
+    "migration_size_bytes"
+  ],
+  "properties": {
+    "project_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "database_profile_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "repository_snapshot_id": {
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "migration_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "migration_filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "migration_size_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576
+    }
+  }
+}
