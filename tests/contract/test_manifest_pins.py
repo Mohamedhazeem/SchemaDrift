@@ -11,7 +11,7 @@ from schemadrift_mcp.registry.manifest import (
     compute_schema_hash,
     load_and_verify,
 )
-from schemadrift_mcp.tools import activity, inspector, repository, runbooks, statistics
+from schemadrift_mcp.tools import activity, inspector, repository, runbooks, sandbox, statistics
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = (
@@ -24,6 +24,7 @@ _TOOL_CASES: tuple[tuple[ModuleType, type[BaseModel]], ...] = (
     (activity, activity.InspectActivitySnapshotInput),
     (repository, repository.SearchRepositorySymbolsInput),
     (runbooks, runbooks.SearchRunbooksInput),
+    (sandbox, sandbox.SandboxPlanInput),
 )
 
 
@@ -41,8 +42,7 @@ def test_manifest_entry_matches_tool_pins(module: ModuleType, input_model: type[
     assert entry.description_hash == compute_description_hash(module.TOOL_DESCRIPTION)
     assert entry.input_schema == input_model.model_json_schema()
     assert entry.schema_hash == compute_schema_hash(input_model.model_json_schema())
-    assert entry.tier == 1
-    assert module.TOOL_TIER == 1
+    assert entry.tier == module.TOOL_TIER
     assert entry.version == module.TOOL_VERSION
     assert entry.scope == module.TOOL_SCOPE
 

@@ -196,7 +196,48 @@
       "scope": "runbooks:read",
       "tier": 1,
       "version": "1.0.0"
+    },
+    {
+      "description": "Validate a candidate migration plan inside a disposable, resource-capped sandbox and return plain plan output with explicit coverage; never runs against the target.",
+      "description_hash": "125464c644bf701ae47b1ff65caaa2820267c516c08e8b38063997b9a969d02a",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "analysis_id": {
+            "format": "uuid",
+            "title": "Analysis Id",
+            "type": "string"
+          },
+          "query_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Query Ids",
+            "type": "array"
+          },
+          "sandbox_run_id": {
+            "format": "uuid",
+            "title": "Sandbox Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysis_id",
+          "sandbox_run_id",
+          "query_ids"
+        ],
+        "title": "SandboxPlanInput",
+        "type": "object"
+      },
+      "name": "sandbox_plan",
+      "output_schema": {
+        "type": "object"
+      },
+      "schema_hash": "56ac16b247e82145824285135559b49fd4496b7754d42c06c2654c1ba25e9729",
+      "scope": "sandbox:apply",
+      "tier": 2,
+      "version": "1.0.0"
     }
   ],
-  "manifest_hash": "b17ca8e9c242a53d00d4c6f8d6e0cb725be0472cf02625b08f0c38d7f02e708a"
+  "manifest_hash": "fb2b41cd18157901226c4ea32b7ae04c8ffebaf8f498e656e208da77772481f8"
 }
