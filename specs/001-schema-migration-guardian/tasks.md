@@ -24,18 +24,18 @@
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Create monorepo directory layout per plan.md (`apps/{web,api,mcp,sandbox-runner}`, `packages/python`, `db`, `evals`, `tests`, `scripts/ci`, `infra`)
-- [ ] T002 [P] Create `pyproject.toml` pinning Python 3.13.17 and `uv` config; commit `uv.lock`
-- [ ] T003 [P] Scaffold `apps/web` (Next.js 16.4.6, React 19.3.1) with `package-lock.json`
-- [ ] T004 [P] Configure Ruff + mypy + Bandit + pip-audit in `pyproject.toml`
-- [ ] T005 [P] Configure frontend lint/typecheck/test/build in `apps/web/package.json`
-- [ ] T006 [P] Add `infra/compose/docker-compose.yml` for PostgreSQL 18.7 (named volume, healthcheck, app roles)
-- [ ] T007 Add FastAPI `/health/live` and `/health/ready` in `apps/api/src/schemadrift/main.py`
-- [ ] T008 [P] Add minimal Next.js landing page and typed health client in `apps/web/app/page.tsx`, `apps/web/lib/api.ts`
-- [ ] T009 [P] Add `.env.example` with variable names only (per SETUP.md §8)
-- [ ] T010 [P] Add GitHub Actions CI skeleton in `.github/workflows/ci.yml` (lint, unit, frontend, audit, migration checks)
-- [ ] T011 Add architecture import-boundary test in `tests/architecture/test_imports.py`
-- [ ] T012 [P] Add README with local setup commands and "no production DB integration yet" notice in `README.md`
+- [X] T001 Create monorepo directory layout per plan.md (`apps/{web,api,mcp,sandbox-runner}`, `packages/python`, `db`, `evals`, `tests`, `scripts/ci`, `infra`)
+- [X] T002 [P] Create `pyproject.toml` pinning Python 3.13.17 and `uv` config; commit `uv.lock`
+- [X] T003 [P] Scaffold `apps/web` (Next.js 16.4.6, React 19.3.1) with `package-lock.json`
+- [X] T004 [P] Configure Ruff + mypy + Bandit + pip-audit in `pyproject.toml`
+- [X] T005 [P] Configure frontend lint/typecheck/test/build in `apps/web/package.json`
+- [X] T006 [P] Add `infra/compose/docker-compose.yml` for PostgreSQL 18.7 (named volume, healthcheck, app roles)
+- [X] T007 Add FastAPI `/health/live` and `/health/ready` in `apps/api/src/schemadrift/main.py`
+- [X] T008 [P] Add minimal Next.js landing page and typed health client in `apps/web/app/page.tsx`, `apps/web/lib/api.ts`
+- [X] T009 [P] Add `.env.example` with variable names only (per SETUP.md §8)
+- [X] T010 [P] Add GitHub Actions CI skeleton in `.github/workflows/ci.yml` (lint, unit, frontend, audit, migration checks)
+- [X] T011 Add architecture import-boundary test in `tests/architecture/test_imports.py`
+- [X] T012 [P] Add README with local setup commands and "no production DB integration yet" notice in `README.md`
 
 ---
 
