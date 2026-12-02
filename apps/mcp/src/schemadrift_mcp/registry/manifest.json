@@ -1,0 +1,109 @@
+{
+  "entries": [
+    {
+      "description": "Read a point-in-time pg_stat_activity and pg_locks snapshot; not historical telemetry.",
+      "description_hash": "52af582ffbac48a629990fd0b5cf686f80472e86e7aca54be9f5bd8f393589f8",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "profile_id": {
+            "format": "uuid",
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ],
+        "title": "InspectActivitySnapshotInput",
+        "type": "object"
+      },
+      "name": "inspect_activity_snapshot",
+      "output_schema": {
+        "type": "object"
+      },
+      "schema_hash": "8c5ae80a49731423f96727dd3ec1375c8afc14b8866e296808c438639b8a8a0a",
+      "scope": "activity:read",
+      "tier": 1,
+      "version": "1.0.0"
+    },
+    {
+      "description": "Read bounded pg_stat_statements query statistics with explicit coverage metadata.",
+      "description_hash": "fa2cd21c8cc18e42e3ec855c6f487fd1941844e0709aef7c92a77558b23a3205",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "profile_id": {
+            "format": "uuid",
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id"
+        ],
+        "title": "InspectQueryStatisticsInput",
+        "type": "object"
+      },
+      "name": "inspect_query_statistics",
+      "output_schema": {
+        "type": "object"
+      },
+      "schema_hash": "3f590d2c1eb3963b11e17a5974af15497dd1c8ff2579dd7ef9fe6cf5623bf302",
+      "scope": "statistics:read",
+      "tier": 1,
+      "version": "1.0.0"
+    },
+    {
+      "description": "Read fixed, read-only PostgreSQL catalog metadata for allowlisted schemas and objects.",
+      "description_hash": "8106c20c364274a2486ddb10b36dcb4b4fd506c66e1a54cd83731851102d59b0",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_schemas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Schemas",
+            "type": "array"
+          },
+          "object_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Object Ids",
+            "type": "array"
+          },
+          "profile_id": {
+            "format": "uuid",
+            "title": "Profile Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profile_id",
+          "allowed_schemas",
+          "object_ids"
+        ],
+        "title": "InspectSchemaCatalogInput",
+        "type": "object"
+      },
+      "name": "inspect_schema_catalog",
+      "output_schema": {
+        "type": "object"
+      },
+      "schema_hash": "10710eb45bbd5f63d5a6604c382958b23c1b4bb0a0d479e66f52fbe5b7907b1c",
+      "scope": "catalog:read",
+      "tier": 1,
+      "version": "1.0.0"
+    }
+  ],
+  "manifest_hash": "9901791ee668e4eb41e82532013a252d08648db554eda145b57c48e2833dfc11"
+}
