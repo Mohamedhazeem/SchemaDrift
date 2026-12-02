@@ -103,7 +103,100 @@
       "scope": "catalog:read",
       "tier": 1,
       "version": "1.0.0"
+    },
+    {
+      "description": "Search a pinned repository snapshot for exact, AST-derived, lexical, and ORM symbol references; reports match type and coverage.",
+      "description_hash": "32a061d33e37d468b17a7c97fc200adb02810b49eae627a72338000f7735c196",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "repository_snapshot_id": {
+            "format": "uuid",
+            "title": "Repository Snapshot Id",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repository_snapshot_id",
+          "symbols"
+        ],
+        "title": "SearchRepositorySymbolsInput",
+        "type": "object"
+      },
+      "name": "search_repository_symbols",
+      "output_schema": {
+        "type": "object"
+      },
+      "schema_hash": "423e557fbb51808f3b006b1219a101f86eb49a229a18fe7e2ad0b65d67b885bf",
+      "scope": "repo:contents:read",
+      "tier": 1,
+      "version": "1.0.0"
+    },
+    {
+      "description": "Full-text/BM25 retrieval of versioned, redacted runbook passages for a project.",
+      "description_hash": "5c2be1d658df1a1ab71397020d7e5fe7be1b6b2ae357144ac6e7ec6b140da413",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Index Version"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 20,
+            "minimum": 1,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "query"
+        ],
+        "title": "SearchRunbooksInput",
+        "type": "object"
+      },
+      "name": "search_runbooks",
+      "output_schema": {
+        "type": "object"
+      },
+      "schema_hash": "f0c28ae56d0c8979dfefb7f6a9ecaa445d15640ac87e8bc05609330747dab993",
+      "scope": "runbooks:read",
+      "tier": 1,
+      "version": "1.0.0"
     }
   ],
-  "manifest_hash": "9901791ee668e4eb41e82532013a252d08648db554eda145b57c48e2833dfc11"
+  "manifest_hash": "b17ca8e9c242a53d00d4c6f8d6e0cb725be0472cf02625b08f0c38d7f02e708a"
 }

@@ -11,7 +11,7 @@ from schemadrift_mcp.registry.manifest import (
     compute_schema_hash,
     load_and_verify,
 )
-from schemadrift_mcp.tools import activity, inspector, statistics
+from schemadrift_mcp.tools import activity, inspector, repository, runbooks, statistics
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = (
@@ -22,6 +22,8 @@ _TOOL_CASES: tuple[tuple[ModuleType, type[BaseModel]], ...] = (
     (inspector, inspector.InspectSchemaCatalogInput),
     (statistics, statistics.InspectQueryStatisticsInput),
     (activity, activity.InspectActivitySnapshotInput),
+    (repository, repository.SearchRepositorySymbolsInput),
+    (runbooks, runbooks.SearchRunbooksInput),
 )
 
 
