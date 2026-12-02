@@ -65,7 +65,7 @@
 
 **⚠️ CRITICAL: These Foundational tasks MUST complete before user-story work (closes analyze findings CON-1, CON-2, COV-1, COV-2, INC-4).**
 
-- [ ] T086 Record ADR reconciling retention (90d), approval expiry (24h), and notification egress in `docs/adr/0001-retention-approval-notification.md` (CON-2, INC-1, INC-2)
+- [X] T086 Record ADR reconciling retention (90d), approval expiry (24h), and notification egress in `docs/adr/0001-retention-approval-notification.md` (CON-2, INC-1, INC-2)
 - [X] T087 [P] [US1] Security test proving no production write/DDL tool exists or is reachable in `tests/security/test_no_prod_write.py` (CON-1, FR-039, SC-003)
 - [X] T088 [P] Implement failure classification + terminal non-retry of authz/policy/validation/unsupported in `apps/api/src/schemadrift/agent/errors.py` + `tests/unit/test_failure_classification.py` (FR-021)
 - [X] T089 [P] Implement bounded retry/backoff (≤3 attempts, jitter, per-call + overall deadlines) in `apps/api/src/schemadrift/agent/retry.py` + `tests/unit/test_retry.py` (FR-022)
@@ -88,16 +88,16 @@
 
 **Independent Test**: Submit sample `DROP COLUMN` migration bound to demo profile/snapshot; complete report with cited evidence.
 
-- [ ] T026 [P] [US1] Contract test for `POST /analyses` in `tests/contract/test_analyses.py`
-- [ ] T027 [P] [US1] Integration test for submit→report in `tests/integration/test_submit_report.py`
-- [ ] T028 [P] [US1] Create `AnalysisRun` + `AnalysisArtifact` entities in `packages/python/src/schemadrift_core/domain/analysis.py`
-- [ ] T029 [US1] Implement upload validation (size 1 MiB, UTF-8, NUL reject) in `apps/api/src/schemadrift/application/upload.py`
-- [ ] T030 [US1] Implement content hashing (SHA-256) + artifact persistence in `apps/api/src/schemadrift/application/artifacts.py`
-- [ ] T031 [US1] Implement version-aware SQL parser adapter + spans in `packages/python/src/schemadrift_core/analysis/parser/`
-- [ ] T032 [US1] Implement `POST /analyses` and `GET /analyses/{id}` in `apps/api/src/schemadrift/api/routers/analyses.py`
-- [ ] T033 [US1] Implement report schema (summary, findings, evidence, coverage) in `packages/python/src/schemadrift_core/contracts/report.py`
-- [ ] T034 [US1] Implement SSE progress `GET /analyses/{id}/events` in `apps/api/src/schemadrift/api/routers/events.py`
-- [ ] T035 [US1] Add web submit + report view in `apps/web/features/analysis/`
+- [X] T026 [P] [US1] Contract test for `POST /analyses` in `tests/contract/test_analyses.py`
+- [X] T027 [P] [US1] Integration test for submit→report in `tests/integration/test_submit_report.py`
+- [X] T028 [P] [US1] Create `AnalysisRun` + `AnalysisArtifact` entities in `packages/python/src/schemadrift_core/domain/analysis.py`
+- [X] T029 [US1] Implement upload validation (size 1 MiB, UTF-8, NUL reject) in `apps/api/src/schemadrift/application/upload.py`
+- [X] T030 [US1] Implement content hashing (SHA-256) + artifact persistence in `apps/api/src/schemadrift/application/artifacts.py`
+- [X] T031 [US1] Implement version-aware SQL parser adapter + spans in `packages/python/src/schemadrift_core/analysis/parser/`
+- [X] T032 [US1] Implement `POST /analyses` and `GET /analyses/{id}` in `apps/api/src/schemadrift/api/routers/analyses.py`
+- [X] T033 [US1] Implement report schema (summary, findings, evidence, coverage) in `packages/python/src/schemadrift_core/contracts/report.py`
+- [X] T034 [US1] Implement SSE progress `GET /analyses/{id}/events` in `apps/api/src/schemadrift/api/routers/events.py`
+- [X] T035 [US1] Add web submit + report view in `apps/web/features/analysis/`
 
 **Checkpoint**: US1 independently functional (MVP).
 
