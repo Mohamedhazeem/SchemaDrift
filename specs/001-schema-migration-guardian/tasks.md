@@ -66,17 +66,17 @@
 **⚠️ CRITICAL: These Foundational tasks MUST complete before user-story work (closes analyze findings CON-1, CON-2, COV-1, COV-2, INC-4).**
 
 - [ ] T086 Record ADR reconciling retention (90d), approval expiry (24h), and notification egress in `docs/adr/0001-retention-approval-notification.md` (CON-2, INC-1, INC-2)
-- [ ] T087 [P] [US1] Security test proving no production write/DDL tool exists or is reachable in `tests/security/test_no_prod_write.py` (CON-1, FR-039, SC-003)
-- [ ] T088 [P] Implement failure classification + terminal non-retry of authz/policy/validation/unsupported in `apps/api/src/schemadrift/agent/errors.py` + `tests/unit/test_failure_classification.py` (FR-021)
-- [ ] T089 [P] Implement bounded retry/backoff (≤3 attempts, jitter, per-call + overall deadlines) in `apps/api/src/schemadrift/agent/retry.py` + `tests/unit/test_retry.py` (FR-022)
-- [ ] T090 [P] Implement reflection cap (≤2) and tool/model caps (8/3) + token (40k/8k) and spend (USD 0.25) budgets in `apps/api/src/schemadrift/agent/budget.py` + `tests/unit/test_budget.py` (FR-023, FR-024)
-- [ ] T091 [P] Enforce pattern-matching-not-primary-parser guard + negative test in `packages/python/src/schemadrift_core/analysis/parser/` + `tests/unit/test_parser_guard.py` (FR-008)
-- [ ] T092 [P] Distinguish approximate vs exact counts; forbid full table scans in `apps/mcp/src/schemadrift_mcp/tools/statistics.py` + `tests/integration/test_counts.py` (FR-013)
-- [ ] T093 [P] Enforce no cross-analysis conversational memory + immutable versioned indexes in `apps/api/src/schemadrift/agent/state.py` + `tests/unit/test_no_memory.py` (FR-027)
-- [ ] T094 [P] Compare plans only on same version/settings/fixture + disclose env differences in `packages/python/src/schemadrift_core/analysis/proposal.py` + `tests/unit/test_plan_compare.py` (FR-032)
-- [ ] T095 Implement controlled 90-day retention purge job (operator-mediated, audited) in `scripts/ci/purge_retention.py` + `tests/integration/test_retention.py` (FR-045, CON-2)
-- [ ] T096 [P] Add MCP tool manifest + startup hash verification in `apps/mcp/src/schemadrift_mcp/registry/manifest.py` + `tests/contract/test_manifest.py` (INC-4; must precede US2)
-- [ ] T097 [P] Implement approver notifier (in-app + email + webhook, egress allowlist, secrets) in `apps/api/src/schemadrift/application/notifications.py` + `tests/unit/test_notifications.py` (FR-046, INC-4; needed by US5 Tier-2)
+- [X] T087 [P] [US1] Security test proving no production write/DDL tool exists or is reachable in `tests/security/test_no_prod_write.py` (CON-1, FR-039, SC-003)
+- [X] T088 [P] Implement failure classification + terminal non-retry of authz/policy/validation/unsupported in `apps/api/src/schemadrift/agent/errors.py` + `tests/unit/test_failure_classification.py` (FR-021)
+- [X] T089 [P] Implement bounded retry/backoff (≤3 attempts, jitter, per-call + overall deadlines) in `apps/api/src/schemadrift/agent/retry.py` + `tests/unit/test_retry.py` (FR-022)
+- [X] T090 [P] Implement reflection cap (≤2) and tool/model caps (8/3) + token (40k/8k) and spend (USD 0.25) budgets in `apps/api/src/schemadrift/agent/budget.py` + `tests/unit/test_budget.py` (FR-023, FR-024)
+- [X] T091 [P] Enforce pattern-matching-not-primary-parser guard + negative test in `packages/python/src/schemadrift_core/analysis/parser/` + `tests/unit/test_parser_guard.py` (FR-008)
+- [X] T092 [P] Distinguish approximate vs exact counts; forbid full table scans in `apps/mcp/src/schemadrift_mcp/tools/statistics.py` + `tests/integration/test_counts.py` (FR-013)
+- [X] T093 [P] Enforce no cross-analysis conversational memory + immutable versioned indexes in `apps/api/src/schemadrift/agent/state.py` + `tests/unit/test_no_memory.py` (FR-027)
+- [X] T094 [P] Compare plans only on same version/settings/fixture + disclose env differences in `packages/python/src/schemadrift_core/analysis/proposal.py` + `tests/unit/test_plan_compare.py` (FR-032)
+- [X] T095 Implement controlled 90-day retention purge job (operator-mediated, audited) in `scripts/ci/purge_retention.py` + `tests/integration/test_retention.py` (FR-045, CON-2)
+- [X] T096 [P] Add MCP tool manifest + startup hash verification in `apps/mcp/src/schemadrift_mcp/registry/manifest.py` + `tests/contract/test_manifest.py` (INC-4; must precede US2)
+- [X] T097 [P] Implement approver notifier (in-app + email + webhook, egress allowlist, secrets) in `apps/api/src/schemadrift/application/notifications.py` + `tests/unit/test_notifications.py` (FR-046, INC-4; needed by US5 Tier-2)
 
 **Checkpoint**: Security, bounded-execution, and reconciliation foundations ready.
 
