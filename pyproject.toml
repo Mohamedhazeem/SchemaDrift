@@ -48,6 +48,7 @@ warn_unused_configs = true
 files = [
     "apps/api/src",
     "apps/mcp/src",
+    "apps/sandbox-runner/src",
     "packages/python/src",
 ]
 
