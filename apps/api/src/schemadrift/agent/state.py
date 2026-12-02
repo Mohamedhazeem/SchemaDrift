@@ -1,13 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from uuid import UUID
+
+from schemadrift_core.domain.evidence import Evidence, EvidenceType
 
 _FORBIDDEN_STATE_FIELDS = frozenset(
     {"messages", "history", "conversation", "conversational", "memory", "chat", "turns"}
 )
 
 _INDEX_KINDS = frozenset({"repository", "runbook"})
+
+_RECORDABLE_EVIDENCE = frozenset({EvidenceType.REPOSITORY_REFERENCE, EvidenceType.RUNBOOK})
 
 
 class CrossAnalysisMemoryError(RuntimeError):
@@ -56,12 +60,18 @@ class AnalysisState:
     tenant_id: UUID
     analysis_id: UUID
     index_refs: tuple[VersionedIndex, ...] = field(default_factory=tuple)
+    evidence_refs: tuple[Evidence, ...] = field(default_factory=tuple)
 
     def __post_init__(self) -> None:
         for index in self.index_refs:
             if index.tenant_id != self.tenant_id:
                 raise CrossAnalysisMemoryError(
                     "index from another tenant may not be bound to this analysis"
+                )
+        for evidence in self.evidence_refs:
+            if evidence.tenant_id != self.tenant_id:
+                raise CrossAnalysisMemoryError(
+                    "evidence from another tenant may not be bound to this analysis"
                 )
 
 
@@ -77,11 +87,23 @@ def assert_isolated(state: AnalysisState, tenant_id: UUID, analysis_id: UUID) ->
 def bind_index(state: AnalysisState, index: VersionedIndex) -> AnalysisState:
     if index.tenant_id != state.tenant_id:
         raise CrossAnalysisMemoryError("cannot bind an index owned by another tenant")
-    return AnalysisState(
-        tenant_id=state.tenant_id,
-        analysis_id=state.analysis_id,
-        index_refs=(*state.index_refs, index),
-    )
+    return replace(state, index_refs=(*state.index_refs, index))
+
+
+def record_reference_evidence(state: AnalysisState, evidence: Evidence) -> AnalysisState:
+    if evidence.tenant_id != state.tenant_id:
+        raise CrossAnalysisMemoryError("cannot record evidence owned by another tenant")
+    if evidence.evidence_type not in _RECORDABLE_EVIDENCE:
+        raise ImmutableIndexError(
+            f"evidence type is not recordable as a reference: {evidence.evidence_type!r}"
+        )
+    if not evidence.content_hash:
+        raise ValueError("content_hash is required")
+    return replace(state, evidence_refs=(*state.evidence_refs, evidence))
+
+
+def reference_evidence(state: AnalysisState) -> tuple[Evidence, ...]:
+    return state.evidence_refs
 
 
 def state_field_names() -> frozenset[str]:
@@ -106,5 +128,7 @@ __all__ = [
     "assert_no_conversational_memory",
     "bind_index",
     "new_analysis_state",
+    "record_reference_evidence",
+    "reference_evidence",
     "state_field_names",
 ]
