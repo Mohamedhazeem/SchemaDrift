@@ -81,6 +81,9 @@ class TenantAwareCheckpointer:
         self._authorizer.authorize(tenant_id, analysis_id)
         return tenant_id, analysis_id
 
+    def authorize_thread(self, config: RunnableConfig | None) -> tuple[UUID, UUID]:
+        return self._authorize(config)
+
     def get_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
         self._authorize(config)
         return self._inner.get_tuple(config)
@@ -120,7 +123,7 @@ class TenantAwareCheckpointer:
         self._authorize(config)
         return await self._inner.aget_tuple(config)
 
-    async def alist(
+    def alist(
         self,
         config: RunnableConfig | None,
         *,
@@ -129,6 +132,16 @@ class TenantAwareCheckpointer:
         limit: int | None = None,
     ) -> AsyncIterator[CheckpointTuple]:
         self._authorize(config)
+        return self._aiter(config, filter=filter, before=before, limit=limit)
+
+    async def _aiter(
+        self,
+        config: RunnableConfig | None,
+        *,
+        filter: dict[str, Any] | None = None,
+        before: RunnableConfig | None = None,
+        limit: int | None = None,
+    ) -> AsyncIterator[CheckpointTuple]:
         async for item in self._inner.alist(config, filter=filter, before=before, limit=limit):
             yield item
 
