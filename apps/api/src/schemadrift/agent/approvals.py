@@ -13,7 +13,7 @@ from langgraph.types import interrupt
 
 from schemadrift.agent.checkpointer import TenantAwareCheckpointer
 from schemadrift.application.notifications import NotificationRequest, Notifier
-from schemadrift_core.application.ports.github import GitHubDraftPublisher
+from schemadrift_core.application.ports.github import DraftPullRequest, GitHubDraftPublisher
 from schemadrift_core.domain.approval import (
     Approval,
     ApprovalActionType,
@@ -41,6 +41,14 @@ class RequesterCannotDecide(ValueError):
     """Raised when the requester tries to decide their own approval."""
 
 
+class AmbiguousExternalOutcome(RuntimeError):
+    """Raised by a publisher when an external write may have happened but is unconfirmed.
+
+    Per FR-038 the approval must transition to ``UNCERTAIN`` and be reconciled
+    before any retry; it must never silently return to ``NOT_STARTED``.
+    """
+
+
 class PRFlowState(TypedDict, total=False):
     tenant_id: UUID
     analysis_id: UUID
@@ -66,6 +74,13 @@ class ApprovalStore(Protocol):
     def put(self, approval: Approval) -> None: ...
 
     def get(self, tenant_id: UUID, approval_id: UUID) -> Approval | None: ...
+
+
+@runtime_checkable
+class Reconciler(Protocol):
+    def reconcile(
+        self, approval: Approval, *, installation_id: str, owner: str, repo: str
+    ) -> DraftPullRequest | None: ...
 
 
 class InMemoryApprovalStore:
@@ -180,6 +195,7 @@ async def resume_after_approval(
     approvals: ApprovalStore,
     publisher: GitHubDraftPublisher,
     checkpointer: TenantAwareCheckpointer,
+    reconciler: Reconciler | None = None,
 ) -> dict[str, Any]:
     tenant_id, _analysis_id = checkpointer.authorize_thread(config)
     approval_id = state.get("approval_id")
@@ -214,18 +230,21 @@ async def resume_after_approval(
     if not is_claimable(approval, now):
         return {"approval_status": approval.decision.value}
     payload = approval.action_payload
-    pull_request = await publisher.create_draft_pull_request(
-        installation_id=state["installation_id"],
-        owner=state["owner"],
-        repo=str(payload["repo"]),
-        base_branch=str(payload["base_branch"]),
-        head_branch=str(payload["branch_name"]),
-        title=str(payload["title"]),
-        body=str(payload["body"]),
-        idempotency_key=approval.idempotency_key,
-    )
     in_progress = replace(approval, execution_status=ExecutionStatus.IN_PROGRESS)
     approvals.put(in_progress)
+    try:
+        pull_request = await publisher.create_draft_pull_request(
+            installation_id=state["installation_id"],
+            owner=state["owner"],
+            repo=str(payload["repo"]),
+            base_branch=str(payload["base_branch"]),
+            head_branch=str(payload["branch_name"]),
+            title=str(payload["title"]),
+            body=str(payload["body"]),
+            idempotency_key=approval.idempotency_key,
+        )
+    except AmbiguousExternalOutcome:
+        return await _reconcile_uncertain(state, approvals, in_progress, reconciler)
     succeeded = replace(
         in_progress,
         execution_status=ExecutionStatus.SUCCEEDED,
@@ -237,4 +256,37 @@ async def resume_after_approval(
         "approval_status": ExecutionStatus.SUCCEEDED.value,
         "external_resource_id": pull_request.id,
         "external_resource_url": pull_request.url,
+    }
+
+
+async def _reconcile_uncertain(
+    state: PRFlowState,
+    approvals: ApprovalStore,
+    in_progress: Approval,
+    reconciler: Reconciler | None,
+) -> dict[str, Any]:
+    uncertain = replace(in_progress, execution_status=ExecutionStatus.UNCERTAIN)
+    approvals.put(uncertain)
+    if reconciler is None:
+        return {"approval_status": ExecutionStatus.UNCERTAIN.value}
+    payload = in_progress.action_payload
+    resolved = reconciler.reconcile(
+        uncertain,
+        installation_id=state["installation_id"],
+        owner=state["owner"],
+        repo=str(payload["repo"]),
+    )
+    if resolved is None:
+        return {"approval_status": ExecutionStatus.UNCERTAIN.value}
+    succeeded = replace(
+        uncertain,
+        execution_status=ExecutionStatus.SUCCEEDED,
+        external_resource_id=resolved.id,
+        external_resource_url=resolved.url,
+    )
+    approvals.put(succeeded)
+    return {
+        "approval_status": ExecutionStatus.SUCCEEDED.value,
+        "external_resource_id": resolved.id,
+        "external_resource_url": resolved.url,
     }

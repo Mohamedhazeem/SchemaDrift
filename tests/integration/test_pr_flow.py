@@ -16,6 +16,7 @@ from schemadrift.agent.checkpointer import (
     build_thread_id,
 )
 from schemadrift.agent.graph import (
+    AmbiguousExternalOutcome,
     ApprovalAccessDenied,
     InMemoryApprovalStore,
     RequesterCannotDecide,
@@ -377,3 +378,121 @@ def test_cross_tenant_decide_is_non_enumerating() -> None:
 
     assert store.get(TENANT_B, approval_id) is None
     assert publisher.calls == ()
+
+
+class AmbiguousPublisher:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def create_draft_pull_request(self, **kwargs: Any) -> DraftPullRequest:
+        self.calls += 1
+        raise AmbiguousExternalOutcome("timeout after possible side effect")
+
+
+class RecordingReconciler:
+    def __init__(self, result: DraftPullRequest | None) -> None:
+        self._result = result
+        self.calls = 0
+
+    def reconcile(
+        self, approval: Any, *, installation_id: str, owner: str, repo: str
+    ) -> DraftPullRequest | None:
+        self.calls += 1
+        return self._result
+
+
+def _wire_ambiguous(
+    store: InMemoryApprovalStore,
+    publisher: Any,
+    notifier: Notifier,
+    saver: InMemorySaver,
+    reconciler: Any = None,
+) -> Any:
+    checkpointer = TenantAwareCheckpointer(saver, SetAuthorizer({(TENANT_A, ANALYSIS_A)}))
+    return build_graph(
+        checkpointer=checkpointer,
+        publisher=publisher,
+        notifier=notifier,
+        store=store,
+        reconciler=reconciler,
+    )
+
+
+def test_ambiguous_outcome_marks_uncertain_without_reconciler() -> None:
+    store = InMemoryApprovalStore()
+    publisher = AmbiguousPublisher()
+    graph = _wire_ambiguous(store, publisher, Notifier(in_app_sink=RecordingSink()), InMemorySaver())
+    config = _config(TENANT_A, ANALYSIS_A)
+
+    pending = asyncio.run(graph.ainvoke(_state(), config))
+    approval_id = _pending_approval_id(pending)
+    decide(
+        store=store,
+        tenant_id=TENANT_A,
+        approval_id=approval_id,
+        actor_id=APPROVER,
+        decision=ApprovalDecision.APPROVED,
+    )
+
+    asyncio.run(graph.ainvoke(Command(resume="approved"), config))
+
+    approval = store.get(TENANT_A, approval_id)
+    assert approval is not None
+    assert approval.execution_status is ExecutionStatus.UNCERTAIN
+    assert publisher.calls == 1
+
+
+def test_ambiguous_outcome_reconciles_to_success() -> None:
+    store = InMemoryApprovalStore()
+    publisher = AmbiguousPublisher()
+    resolved = DraftPullRequest(id="pr-rec", number=9, url="https://x/9", draft=True, node_id="n9")
+    reconciler = RecordingReconciler(resolved)
+    graph = _wire_ambiguous(
+        store, publisher, Notifier(in_app_sink=RecordingSink()), InMemorySaver(), reconciler
+    )
+    config = _config(TENANT_A, ANALYSIS_A)
+
+    pending = asyncio.run(graph.ainvoke(_state(), config))
+    approval_id = _pending_approval_id(pending)
+    decide(
+        store=store,
+        tenant_id=TENANT_A,
+        approval_id=approval_id,
+        actor_id=APPROVER,
+        decision=ApprovalDecision.APPROVED,
+    )
+
+    asyncio.run(graph.ainvoke(Command(resume="approved"), config))
+
+    approval = store.get(TENANT_A, approval_id)
+    assert approval is not None
+    assert approval.execution_status is ExecutionStatus.SUCCEEDED
+    assert approval.external_resource_id == "pr-rec"
+    assert reconciler.calls == 1
+
+
+def test_ambiguous_outcome_reconciler_finds_nothing_stays_uncertain() -> None:
+    store = InMemoryApprovalStore()
+    publisher = AmbiguousPublisher()
+    reconciler = RecordingReconciler(None)
+    graph = _wire_ambiguous(
+        store, publisher, Notifier(in_app_sink=RecordingSink()), InMemorySaver(), reconciler
+    )
+    config = _config(TENANT_A, ANALYSIS_A)
+
+    pending = asyncio.run(graph.ainvoke(_state(), config))
+    approval_id = _pending_approval_id(pending)
+    decide(
+        store=store,
+        tenant_id=TENANT_A,
+        approval_id=approval_id,
+        actor_id=APPROVER,
+        decision=ApprovalDecision.APPROVED,
+    )
+
+    asyncio.run(graph.ainvoke(Command(resume="approved"), config))
+
+    approval = store.get(TENANT_A, approval_id)
+    assert approval is not None
+    assert approval.execution_status is ExecutionStatus.UNCERTAIN
+    assert reconciler.calls == 1

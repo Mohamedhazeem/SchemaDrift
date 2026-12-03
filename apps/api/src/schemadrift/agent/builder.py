@@ -18,6 +18,7 @@ from schemadrift.agent.approvals import (
     ApprovalStore,
     InMemoryApprovalStore,
     PRFlowState,
+    Reconciler,
     request_github_draft_pr,
     resume_after_approval,
 )
@@ -100,6 +101,7 @@ def build_graph(
     publisher: GitHubDraftPublisher,
     notifier: Notifier,
     store: ApprovalStore | None = None,
+    reconciler: Reconciler | None = None,
 ) -> CompiledStateGraph[PRFlowState, Any, Any, Any]:
     approvals = store if store is not None else InMemoryApprovalStore()
 
@@ -107,7 +109,9 @@ def build_graph(
         return await request_github_draft_pr(state, approvals, notifier)
 
     async def resume_node(state: PRFlowState, config: RunnableConfig) -> dict[str, Any]:
-        return await resume_after_approval(state, config, approvals, publisher, checkpointer)
+        return await resume_after_approval(
+            state, config, approvals, publisher, checkpointer, reconciler
+        )
 
     builder: StateGraph[PRFlowState, Any, Any, Any] = StateGraph(PRFlowState)
     builder.add_node("request_github_draft_pr", request_node)

@@ -12,20 +12,24 @@ real GitHub HTTP adapter is escalated per constitution section 9.
 from __future__ import annotations
 
 from schemadrift.agent.approvals import (
+    AmbiguousExternalOutcome,
     ApprovalAccessDenied,
     ApprovalStore,
     InMemoryApprovalStore,
     PRFlowState,
+    Reconciler,
     RequesterCannotDecide,
     decide,
 )
 from schemadrift.agent.builder import build_graph
 
 __all__ = [
+    "AmbiguousExternalOutcome",
     "ApprovalAccessDenied",
     "ApprovalStore",
     "InMemoryApprovalStore",
     "PRFlowState",
+    "Reconciler",
     "RequesterCannotDecide",
     "build_graph",
     "decide",
