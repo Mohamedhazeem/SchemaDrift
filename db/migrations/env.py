@@ -70,13 +70,12 @@ def run_migrations_online() -> None:
                         "sha256 text NOT NULL, "
                         "applied_at timestamptz NOT NULL DEFAULT now())"
                     )
-                    applied = dict(
-                        connection.execute(
-                            text(
-                                f"SELECT filename, sha256 FROM {APPLIED_MIGRATIONS_TABLE}"
-                            )
-                        )
-                    )
+                    applied = {
+                        row[0]: row[1]
+                        for row in connection.execute(
+                            text(f"SELECT filename, sha256 FROM {APPLIED_MIGRATIONS_TABLE}")
+                        ).all()
+                    }
                     for path in reviewed_sql_files():
                         digest = file_digest(path)
                         if applied.get(path.name) == digest:
