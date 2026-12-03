@@ -17,6 +17,8 @@ DEFAULT_CPU = 2.0
 DEFAULT_MEMORY_BYTES = 4 * 1024**3
 DEFAULT_WALL_CLOCK_SECONDS = 600
 DEFAULT_DISK_BYTES = 10 * 1024**3
+DEFAULT_PIDS = 256
+DEFAULT_TMPFS_BYTES = 256 * 1024**2
 
 SandboxStatus = Literal["succeeded", "failed"]
 
@@ -27,6 +29,8 @@ class ResourceLimits:
     memory_bytes: int = DEFAULT_MEMORY_BYTES
     wall_clock_seconds: int = DEFAULT_WALL_CLOCK_SECONDS
     disk_bytes: int = DEFAULT_DISK_BYTES
+    pids: int = DEFAULT_PIDS
+    tmpfs_bytes: int = DEFAULT_TMPFS_BYTES
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +86,8 @@ __all__ = [
     "DEFAULT_CPU",
     "DEFAULT_DISK_BYTES",
     "DEFAULT_MEMORY_BYTES",
+    "DEFAULT_PIDS",
+    "DEFAULT_TMPFS_BYTES",
     "DEFAULT_WALL_CLOCK_SECONDS",
     "ContainerBackend",
     "ResourceLimits",

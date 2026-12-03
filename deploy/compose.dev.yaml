@@ -125,7 +125,7 @@ services:
     network_mode: "none"
     read_only: true
     tmpfs:
-      - /tmp
+      - /tmp:size=256m
     cap_drop:
       - ALL
     security_opt:
