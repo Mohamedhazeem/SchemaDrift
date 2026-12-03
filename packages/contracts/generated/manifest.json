@@ -1,0 +1,36 @@
+{
+  "generated_by": "scripts/ci/gen_contracts.py",
+  "schema_count": 6,
+  "schemas": [
+    {
+      "id": "https://schemadrift.local/contracts/analysis-request.schema.json",
+      "name": "analysis-request",
+      "sha256": "c655a6905a86cef992b77d2498474620f48cd67e101acb6ab6eb0f70c1b464ac"
+    },
+    {
+      "id": "https://schemadrift.local/contracts/analysis-response.schema.json",
+      "name": "analysis-response",
+      "sha256": "8eec0f05fcda44fc5e2109698acf21080be11aaeb30884e0563b654b7dcd0a79"
+    },
+    {
+      "id": "https://schemadrift.local/contracts/evidence.schema.json",
+      "name": "evidence",
+      "sha256": "19bd50726db543878534c712e80215928444cb18db61df070c6b84e67c8446df"
+    },
+    {
+      "id": "https://schemadrift.local/contracts/finding.schema.json",
+      "name": "finding",
+      "sha256": "e7e80d21b7a3656fd3910fb05464289d988d9318c846fdadc1dd5463904cd5c5"
+    },
+    {
+      "id": "https://schemadrift.local/contracts/report.schema.json",
+      "name": "report",
+      "sha256": "b4c7629c585468e117255425c79b7caa57878d9e11b16c12fb6b824c084a5e10"
+    },
+    {
+      "id": "https://schemadrift.local/contracts/tool-output-envelope.schema.json",
+      "name": "tool-output-envelope",
+      "sha256": "39c9e4bf645f851c5d4fc15301dcc10040dd17508a19a95b14a35a88b339ad64"
+    }
+  ]
+}

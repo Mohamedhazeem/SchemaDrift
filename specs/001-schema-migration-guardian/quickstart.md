@@ -1,22 +1,27 @@
 # Quickstart Validation: PostgreSQL Migration Risk Analysis
 
-**Feature**: 001-schema-migration-guardian | **Date**: 2026-12-02
+**Feature**: 001-schema-migration-guardian | **Date**: 2026-12-03
 
-A runnable path that proves the feature end-to-end. Commands are targets; align module
-paths/service names with the generated scaffold. Full setup is in `docs/SETUP.md`.
+A runnable path that proves the feature end-to-end. Commands use the real module
+paths and Compose file in this repository. Full setup is in `docs/SETUP.md`; the
+operator walkthrough is in `docs/usage.md`; deployment is in `docs/deploy.md`.
 
 ## Prerequisites
 
 - Python 3.13.17 + `uv`, Node.js 24 LTS + npm, Docker with Compose.
-- Local PostgreSQL 18.7 via Compose; a seeded demo tenant and a synthetic fixture repo.
-- No external target DB, model key, GitHub App, or sandbox required for the smoke path.
+- Local PostgreSQL 18.7 via `./scripts/dev-db.sh start` (on-demand container on :5433;
+  it never starts on its own — `stop` to halt, `reset` to wipe) or any `DATABASE_URL`
+  (for example a cloud instance); a seeded demo tenant and a synthetic fixture repository snapshot.
+- The smoke path needs **no** external target database, **no** model provider key,
+  **no** GitHub App, and **no** sandbox. It runs entirely against local fixtures.
 
 ## Setup
 
 ```bash
 uv sync --all-groups
-docker compose up -d postgres
-uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src   # terminal 1
+./scripts/dev-db.sh start
+DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
+PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload   # terminal 1
 cd apps/web && npm ci && npm run dev                                  # terminal 2
 ```
 
@@ -40,8 +45,18 @@ cd apps/web && npm ci && npm run dev                                  # terminal
 
 ```bash
 uv run pytest -q tests/unit tests/integration tests/security
-uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
 cd apps/web && npm run lint && npm run typecheck && npm run test -- --run && npm run build
+```
+
+The smoke evaluation command is the target entry point for the offline evaluation
+harness; it makes no paid model calls and needs no production database, model key,
+GitHub App, or sandbox. Until the harness lands, run the deterministic CI checks:
+
+```bash
+uv run python scripts/ci/check_migrations.py
+uv run python scripts/ci/check_no_production_write_tools.py
+uv run python scripts/ci/check_docs.py
 ```
 
 Expected: all pass; zero cross-tenant disclosures; zero production-write reachability;

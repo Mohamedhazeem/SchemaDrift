@@ -4,6 +4,124 @@
 
 SchemaDrift is an agentic database reliability engineer that analyzes proposed PostgreSQL schema migrations, identifies breaking changes and operational risks, traces their impact across application code and database telemetry, and generates safer, testable migration plans for human approval.
 
+> **Status: feature-complete through Phase 10 (Polish), pre-release.** The API, MCP
+> server, sandbox runner, analysis pipeline, approval workflow and evaluation harness are
+> implemented and tested. **No production database integration exists yet.** There is no
+> production DB connector, no write/DDL tool, no arbitrary SQL endpoint, and no
+> `EXPLAIN ANALYZE` path. The GitHub App HTTP adapter ships fail-closed behind an
+> escalated approval gate; pinning real egress requires a recorded human decision.
+
+## Measured status (this workspace, 2026-12-03)
+
+Measured on the reference development machine (Linux, Python 3.13.17, PostgreSQL 18.7 via
+Docker). These are smoke-level measurements on synthetic fixtures, not a production
+benchmark; treat them as evidence the deterministic core works, not as latency claims.
+
+| Gate / metric | Result |
+|---|---|
+| Python gates (ruff, ruff format, mypy, bandit) | clean (mypy: 97 files, strict) |
+| pytest | 982 passed, 3 skipped (live-DB) |
+| Frontend | lint, typecheck, 4 vitest tests, `next build` clean, Playwright e2e 3/3 |
+| Offline eval harness (`schemadrift_eval.smoke`) | 14/14 fixtures pass |
+| Offline scenario eval (`schemadrift_eval.scenarios`) | 62/62 fixtures pass |
+| Offline retrieval eval (`schemadrift_eval.retrieval`) | recall@5 = 1.000 on 10 synthetic queries |
+| Parser smoke latency (700 samples) | p50 0.04 ms, p95 0.12 ms |
+| Parse+rules pipeline smoke latency (700 samples) | p50 0.10 ms, p95 0.21 ms; model cost $0.00 (deterministic path, no model calls) |
+| Migrations | 0001–0010 apply cleanly on a fresh PostgreSQL 18.7 database; RLS enabled on 21 tables |
+| Security gates | gitleaks clean; `pip-audit`, `bandit`, `npm audit --omit=dev` clean; no production-write path detected |
+| Retention ADR | `docs/adr/0001-retention-approval-notification.md` reconciles 90-day retention with `docs/security.md` §9 |
+
+Not yet measured: hazard recall/precision against the full 60-case golden benchmark
+(62 cases now ship in `evals/scenarios/scenarios.jsonl` per ADR-0007; the Tier-0
+`evals/golden/` migration remains future work), end-to-end latency with a real model
+provider, sandbox sandbox-image behavior under adversarial load, and any
+production-scale load test.
+
+## Local development setup
+
+Prerequisites: `uv`, Python 3.13.17, Node.js 24 LTS, and Docker with Compose (Docker is
+only needed for the local PostgreSQL container).
+
+```bash
+# Backend toolchain (creates .venv from pyproject.toml / uv.lock)
+uv sync --all-groups
+
+# Local PostgreSQL 18.7 (on-demand container: starts only when you run it)
+./scripts/dev-db.sh start
+
+# Apply schema (first run, or after db/migrations changes)
+DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
+
+# Generate local dev auth keys (.env and apps/web/.env.local; git-ignored)
+uv run python scripts/dev_auth_keys.py
+
+# Seed the demo tenant/project/profile + one completed sample analysis
+set -a && . ./.env && set +a
+uv run python scripts/dev_seed.py
+
+# API (http://127.0.0.1:8000)
+./scripts/dev-api.sh
+
+# Frontend (separate terminal) — http://localhost:3000
+cd apps/web && npm ci && npm run dev
+```
+
+Open http://localhost:3000 and sign in with the credentials printed by
+`scripts/dev_auth_keys.py` (defaults: `dev@schemadrift.local`). The landing page links to
+the console; `/analyses` lists seeded and submitted analyses, `/analyses/new` submits a
+migration (`.sql`, up to 1 MiB), and the detail page streams findings, evidence, and
+limitations. The browser only ever talks to the Next.js app; BFF route handlers attach a
+short-lived (2-minute, single-use `jti`) RS256 token when proxying to the API, which
+verifies it (and your membership, via `app.resolve_active_membership`) on every request.
+
+Run the whole loop headlessly (DB → migrate → seed → API → production build → Playwright):
+
+```bash
+./scripts/e2e.sh
+```
+
+The local database helper (`scripts/dev-db.sh`) manages a dedicated container,
+`schemadrift-local-db`. It is strictly on-demand: it does **not** start at boot, does
+not restart by itself, and is never started by any tool other than this script or an
+explicit `docker compose up`. Start it when you work, stop it when you are done.
+
+- `./scripts/dev-db.sh start` — start and wait for healthy; prints `DATABASE_URL`
+  (default `postgresql://postgres:localdev@localhost:5433/schemadrift`; override with
+  `LOCAL_DB_PORT` / `LOCAL_DB_PASSWORD`).
+- `./scripts/dev-db.sh stop` — stop the container; the data volume is kept.
+- `./scripts/dev-db.sh reset` — stop **and wipe** all data; the next `start` gives an
+  empty database (re-run `alembic upgrade head` to re-apply migrations).
+- `./scripts/dev-db.sh status` / `logs` / `url` — inspect and print the connection URL.
+
+Port 5433 is the default because 5432 is commonly occupied by a system PostgreSQL.
+For a cloud database, set `DATABASE_URL` to the cloud DSN and skip the helper
+entirely; nothing in the app requires the local container.
+
+Health endpoints: `GET http://localhost:8000/health/live` and
+`GET http://localhost:8000/health/ready` (readiness only reports whether a local
+`DATABASE_URL` is configured; it does not probe any external target database).
+
+Verify the scaffold locally:
+
+```bash
+uv run ruff check apps/api apps/mcp packages/python
+uv run ruff format --check apps/api apps/mcp packages/python
+uv run mypy apps/api/src apps/mcp/src packages/python/src
+uv run pytest -q
+cd apps/web && npm run lint && npm run typecheck && npm run test -- --run && npm run build
+```
+
+## CI enforcement checks
+
+The following deterministic, stdlib-only checks run in CI (see `.github/workflows/ci.yml`);
+they make no database, network, or model call:
+
+- `uv run python scripts/ci/check_migrations.py` — static policy checks for `db/migrations/*.sql`.
+- `uv run python scripts/ci/check_no_production_write_tools.py` — scans source for forbidden production-write capabilities.
+- `uv run python scripts/ci/check_docs.py` — documentation consistency checks.
+
+Development for this repository happens on the `001-schema-migration-guardian` feature branch.
+
 ## Core Problem & Target Users
 
 Database schema changes can introduce production incidents even when the migration appears syntactically correct.

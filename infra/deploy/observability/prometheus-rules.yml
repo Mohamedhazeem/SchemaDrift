@@ -1,0 +1,90 @@
+# Prometheus alerting rules for SchemaDrift deployments.
+# Metric names here are the instrumentation contract: the API/MCP services must
+# export them (via Alloy/OTel collector) for these rules to fire. They are not
+# emitted by the application out of the box; wire your collector accordingly.
+groups:
+  - name: schemadrift-slo
+    interval: 30s
+    rules:
+      - alert: SchemaDriftHighErrorRate
+        expr: |
+          sum(rate(schemadrift_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(schemadrift_http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "API 5xx error rate above 5% for 10 minutes"
+
+      - alert: SchemaDriftHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(schemadrift_http_request_duration_seconds_bucket[10m])) by (le, route))
+          > 2
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "p95 latency above 2s for route {{ $labels.route }}"
+
+  - name: schemadrift-security
+    interval: 30s
+    rules:
+      - alert: SchemaDriftTenantIsolationViolation
+        expr: increase(schemadrift_tenant_isolation_violations_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tenant isolation violation detected; page security on-call immediately"
+
+      - alert: SchemaDriftAuditChainGap
+        expr: increase(schemadrift_audit_hash_chain_gap_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Audit hash chain gap detected; audit log integrity in question"
+
+      - alert: SchemaDriftApprovalBypassAttempt
+        expr: increase(schemadrift_approval_bypass_attempts_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tier-2/Tier-3 approval bypass attempt detected"
+
+      - alert: SchemaDriftProductionWriteRejected
+        expr: increase(schemadrift_production_write_rejected_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Production write attempt was rejected; review actor and target"
+
+  - name: schemadrift-operations
+    interval: 1m
+    rules:
+      - alert: SchemaDriftRetentionPurgeFailed
+        expr: increase(schemadrift_retention_purge_failures_total[1h]) > 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Retention purge job failed; 90-day purge SLO at risk"
+
+      - alert: SchemaDriftCostBudgetExceeded
+        expr: sum(increase(schemadrift_model_cost_usd_total[1h])) > 1.00
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model spend exceeded USD 1.00 in the last hour"
+
+      - alert: SchemaDriftSandboxReaped
+        expr: increase(schemadrift_sandbox_reaped_total[10m]) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Repeated sandbox reaps; check wall-clock caps and cleanup path"

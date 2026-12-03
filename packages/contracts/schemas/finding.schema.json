@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemadrift.local/contracts/finding.schema.json",
+  "title": "Finding",
+  "version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "rule_id",
+    "rule_version",
+    "title",
+    "severity",
+    "confidence",
+    "status",
+    "summary",
+    "affected_objects",
+    "evidence_ids",
+    "reversibility"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "rule_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rule_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low", "info"]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["high", "medium", "low", "unknown"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["confirmed", "likely", "unknown", "not_applicable"]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "affected_objects": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "source_span": {
+      "type": ["object", "null"]
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "recommendation": {
+      "type": "object"
+    },
+    "reversibility": {
+      "type": "string",
+      "enum": [
+        "reversible",
+        "forward_fix_only",
+        "backup_restore_required",
+        "unknown"
+      ]
+    },
+    "unresolved_assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

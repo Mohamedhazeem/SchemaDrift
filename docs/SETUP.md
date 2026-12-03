@@ -177,14 +177,25 @@ After Slice 0 creates the actual lockfiles and Compose file, the expected comman
 ```bash
 # Backend
 uv sync --all-groups
-docker compose up -d postgres
-uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src
+./scripts/dev-db.sh start   # on-demand local PostgreSQL 18.7 on :5433 (no auto-start)
+DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
+uv run python scripts/dev_auth_keys.py   # writes .env + apps/web/.env.local (git-ignored)
+set -a && . ./.env && set +a
+uv run python scripts/dev_seed.py        # demo tenant/profile + sample analysis
+./scripts/dev-api.sh                     # serves on 127.0.0.1:8000
 
 # Frontend (another terminal)
 cd apps/web
 npm ci
-npm run dev
+npm run dev    # http://localhost:3000; sign in with DEV_LOGIN_EMAIL/PASSWORD from .env.local
 ```
+
+`scripts/dev-db.sh` (`start|stop|reset|status|url|logs`) manages a dedicated container,
+`schemadrift-local-db`, with a persistent named volume. `stop` keeps the data;
+`reset` stops the container and deletes the volume (fresh database on next `start`).
+The default port is 5433 because 5432 is commonly occupied by a system PostgreSQL;
+override with `LOCAL_DB_PORT`. To use a cloud database instead, set `DATABASE_URL`
+and skip the helper entirely.
 
 These commands are target commands; the coding agent must align the final module path and Compose service name with the scaffold it generated. Do not run a guessed command if the generated files differ.
 
@@ -216,6 +227,7 @@ FALLBACK_MODEL_API_KEY=
 GITHUB_APP_ID=
 GITHUB_APP_PRIVATE_KEY_SECRET_REF=
 GITHUB_APP_INSTALLATION_ID=
+GITHUB_API_BASE=https://api.github.com
 MCP_SERVICE_AUDIENCE=
 MCP_SERVICE_CLIENT_ID=
 MCP_SERVICE_CLIENT_SECRET=

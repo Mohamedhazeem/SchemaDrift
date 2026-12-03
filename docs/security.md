@@ -32,7 +32,7 @@
 
 ### 3.1 Identity and authorization
 
-- Validate OIDC issuer, audience, signature, expiry, nonce/session binding, and subject. Do not accept a client-provided user/tenant identity as authoritative.
+- Validate OIDC issuer, audience, signature, expiry, and subject. The BFF proxies browser requests same-origin with single-use, short-TTL (≤2 min) upstream tokens carrying a unique `jti` that the API replay-rejects (ADR-0008). Do not accept a client-provided user/tenant identity as authoritative.
 - Resolve the active tenant by calling the narrow `app.resolve_active_membership(tenant_id, verified_iss, verified_sub)` function documented in `architecture.md`. It returns only an active user UUID and tenant role. The app role cannot directly query global `tenants` or `users`. Initial tenant/owner provisioning is operator-mediated; do not add public self-service owner creation without a separate threat review. Every resource lookup includes `tenant_id` and actor permission; return a non-enumerating 404/403 pattern for wrong-tenant IDs.
 - Use tenant-aware repository interfaces. No generic `get_by_id(id)` method may expose a tenant-owned object; use `get_by_tenant_and_id(tenant_id, id)`.
 - Use composite foreign keys `(tenant_id, id)` so a row in Tenant A cannot reference a project/analysis/profile from Tenant B.
@@ -157,12 +157,12 @@ Approval controls:
 - Expired/rejected/modified payloads never run. An `uncertain` action cannot be claimed again; reconciliation must establish the external state before a new approval/retry path is opened.
 - Approved external actions are claimed through a durable compare-and-set/lease record; ambiguous outcomes enter `uncertain` and must be reconciled against GitHub or sandbox resource labels before retry. Never blindly retry a create-PR request.
 - The service that creates the approval cannot approve it. For Tier 3, require an actor with approver role and step-up authentication/recent session.
-- Ordinary application credentials have no `DELETE` privilege on tenant data. MVP retention values are fixed platform defaults; there is no public retention editor or automated purge worker. Hard purge is an operator-mediated, audited procedure after export/legal-hold/dependency checks, using a separately controlled maintenance credential and explicit tenant-scoped predicates. Never reuse API, checkpoint, audit-writer, or target-database credentials for purge. Any automated purge worker requires a separate feature spec, narrow database capability, threat review, and destructive-test suite.
+- Ordinary application credentials have no `DELETE` privilege on tenant data. MVP retention values are fixed platform defaults; there is no public retention editor and no unattended purge worker. The controlled, audited purge job (§9) is operator-mediated and scheduled: it runs only with explicit tenant/operator confirmation, after export/legal-hold/dependency checks, using a separately controlled maintenance credential and explicit tenant-scoped predicates. Never reuse API, checkpoint, audit-writer, or target-database credentials for purge. Any change to a fully unattended purge worker requires a separate feature spec, narrow database capability, threat review, and destructive-test suite.
 - There is no production DDL approval path because production DDL is prohibited.
 
 ## 8. Authentication and secret handling
 
-- Use OIDC. Validate issuer, audience, algorithm allowlist, signature/JWKS rotation, expiry, not-before, nonce and subject.
+- Use OIDC. Validate issuer, audience, algorithm allowlist, signature/JWKS rotation, expiry, not-before, and subject. The BFF mints single-use, short-TTL upstream tokens (unique `jti`, replay-rejected) per ADR-0008; the browser never holds the token.
 - Frontend session cookies are Secure, HttpOnly, SameSite appropriate, with CSRF protection for state-changing requests.
 - API-to-MCP uses service-to-service OAuth credentials with audience restriction, short expiry and least scopes. Do not pass the end-user's GitHub token through the model or DB connector.
 - GitHub integration uses a GitHub App, installation-scoped short-lived tokens and separate read-only/read-write permission sets. Write permission is used only for approved Tier-3 action.

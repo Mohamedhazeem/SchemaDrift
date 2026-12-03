@@ -1,0 +1,62 @@
+{"id": "scenario-drop-column", "sql": "ALTER TABLE users DROP COLUMN email;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-drop-table", "sql": "DROP TABLE legacy_orders;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_TABLE_REFERENCED"]}
+{"id": "scenario-drop-column-with-evidence", "sql": "ALTER TABLE users DROP COLUMN email;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_COLUMN_REFERENCED"], "evidence": [{"identifier": "users.email", "path": "app/models.py"}]}
+{"id": "scenario-drop-table-with-evidence", "sql": "DROP TABLE legacy_orders;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_TABLE_REFERENCED"], "evidence": [{"identifier": "legacy_orders", "path": "app/models.py"}]}
+{"id": "scenario-drop-column-unreferenced", "sql": "ALTER TABLE audit_log DROP COLUMN note;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-drop-table-unreferenced", "sql": "DROP TABLE tmp_cache;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_TABLE_REFERENCED"]}
+{"id": "scenario-drop-two-columns", "sql": "ALTER TABLE users DROP COLUMN a, DROP COLUMN b;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-drop-column-quoted", "sql": "ALTER TABLE \"users\" DROP COLUMN \"email\";", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-alter-column-type", "sql": "ALTER TABLE users ALTER COLUMN age TYPE bigint USING age::bigint;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ALTER_COLUMN_TYPE_REWRITE"]}
+{"id": "scenario-alter-column-type-evidence", "sql": "ALTER TABLE users ALTER COLUMN age TYPE bigint USING age::bigint;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ALTER_COLUMN_TYPE_REWRITE"], "evidence": [{"identifier": "users.age", "path": "app/models.py"}]}
+{"id": "scenario-alter-column-type-text", "sql": "ALTER TABLE t ALTER COLUMN c TYPE text;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ALTER_COLUMN_TYPE_REWRITE"]}
+{"id": "scenario-alter-column-type-numeric", "sql": "ALTER TABLE t ALTER COLUMN n TYPE numeric(10,2);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ALTER_COLUMN_TYPE_REWRITE"]}
+{"id": "scenario-set-not-null", "sql": "ALTER TABLE users ALTER COLUMN email SET NOT NULL;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["SET_NOT_NULL"]}
+{"id": "scenario-set-not-null-evidence", "sql": "ALTER TABLE users ALTER COLUMN email SET NOT NULL;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["SET_NOT_NULL"], "evidence": [{"identifier": "users.email", "path": "app/models.py"}]}
+{"id": "scenario-drop-not-null", "sql": "ALTER TABLE users ALTER COLUMN email DROP NOT NULL;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-set-not-null-two", "sql": "ALTER TABLE t ALTER COLUMN a SET NOT NULL; ALTER TABLE t ALTER COLUMN b SET NOT NULL;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["SET_NOT_NULL"]}
+{"id": "scenario-add-fk", "sql": "ALTER TABLE orders ADD CONSTRAINT fk FOREIGN KEY (user_id) REFERENCES users(id);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT"]}
+{"id": "scenario-add-fk-evidence", "sql": "ALTER TABLE orders ADD CONSTRAINT fk FOREIGN KEY (user_id) REFERENCES users(id);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT"], "evidence": [{"identifier": "orders.user_id", "path": "app/models.py"}]}
+{"id": "scenario-add-fk-deferrable", "sql": "ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (a) REFERENCES b(id) DEFERRABLE;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT"]}
+{"id": "scenario-add-unique", "sql": "ALTER TABLE t ADD CONSTRAINT uq UNIQUE (email);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT"]}
+{"id": "scenario-add-check", "sql": "ALTER TABLE t ADD CONSTRAINT ck CHECK (age > 0);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT"]}
+{"id": "scenario-rename-column", "sql": "ALTER TABLE users RENAME COLUMN email TO email_address;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["RENAME_COLUMN"]}
+{"id": "scenario-rename-column-evidence", "sql": "ALTER TABLE users RENAME COLUMN email TO email_address;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["RENAME_COLUMN"], "evidence": [{"identifier": "users.email", "path": "app/models.py"}]}
+{"id": "scenario-rename-table", "sql": "ALTER TABLE users RENAME TO customers;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["RENAME_COLUMN"]}
+{"id": "scenario-rename-constraint", "sql": "ALTER TABLE t RENAME CONSTRAINT a TO b;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-create-index-concurrently", "sql": "CREATE INDEX CONCURRENTLY idx ON t (a);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["CREATE_INDEX_CONCURRENTLY"]}
+{"id": "scenario-create-index-concurrently-evidence", "sql": "CREATE INDEX CONCURRENTLY idx ON t (a);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["CREATE_INDEX_CONCURRENTLY"], "evidence": [{"identifier": "t.a", "path": "app/models.py"}]}
+{"id": "scenario-create-unique-index-concurrently", "sql": "CREATE UNIQUE INDEX CONCURRENTLY uq ON t (email);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["CREATE_INDEX_CONCURRENTLY"]}
+{"id": "scenario-create-index-plain", "sql": "CREATE INDEX idx ON t (a);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-create-table-unmodeled", "sql": "CREATE TABLE t (id bigint PRIMARY KEY);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-add-column-unmodeled", "sql": "ALTER TABLE t ADD COLUMN a int;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-add-column-default", "sql": "ALTER TABLE t ADD COLUMN a int DEFAULT 0;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-create-view-unmodeled", "sql": "CREATE VIEW v AS SELECT 1;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-create-type-unmodeled", "sql": "CREATE TYPE mood AS ENUM ('a','b');", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-grant-unmodeled", "sql": "GRANT SELECT ON t TO reader;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-comment-unmodeled", "sql": "COMMENT ON TABLE t IS 'note';", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-multi-statement", "sql": "ALTER TABLE t ADD COLUMN a int; CREATE INDEX CONCURRENTLY i ON t (a);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["CREATE_INDEX_CONCURRENTLY", "UNMODELED_STATEMENT"]}
+{"id": "scenario-multi-drop-and-type", "sql": "ALTER TABLE t DROP COLUMN a; ALTER TABLE t ALTER COLUMN b TYPE bigint;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ALTER_COLUMN_TYPE_REWRITE", "DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-multi-fk-and-index", "sql": "ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (a) REFERENCES b(id); CREATE INDEX CONCURRENTLY i ON t (a);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT", "CREATE_INDEX_CONCURRENTLY"]}
+{"id": "scenario-multi-rename-and-notnull", "sql": "ALTER TABLE t RENAME COLUMN a TO b; ALTER TABLE t ALTER COLUMN b SET NOT NULL;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["RENAME_COLUMN", "SET_NOT_NULL"]}
+{"id": "scenario-multi-three-drops", "sql": "DROP TABLE a; DROP TABLE b; ALTER TABLE c DROP COLUMN d;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["DROP_COLUMN_REFERENCED", "DROP_TABLE_REFERENCED"]}
+{"id": "scenario-garbage-unsupported", "sql": "asdf qwer %^&* !@#", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-empty-complete", "sql": "", "target_major": 18, "expect_status": "complete", "expect_rule_ids": []}
+{"id": "scenario-nul-byte-invalid", "sql": "DROP TABLE t;\u0000", "target_major": 18, "expect_status": "invalid", "expect_rule_ids": []}
+{"id": "scenario-unsupported-notify", "sql": "LISTEN channel; NOTIFY channel;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-copy", "sql": "COPY t FROM '/tmp/x.csv';", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-vacuum", "sql": "VACUUM FULL t;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-analyze", "sql": "ANALYZE t;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-begin", "sql": "BEGIN; ALTER TABLE t ADD COLUMN a int; COMMIT;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-call", "sql": "CALL do_thing();", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-do", "sql": "DO $$ BEGIN PERFORM 1; END $$;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-set", "sql": "SET search_path TO public;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-explain", "sql": "EXPLAIN SELECT 1;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-truncate", "sql": "TRUNCATE TABLE t;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-invalid-syntax", "sql": "ALTER TABLE;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-ambiguous-partial", "sql": "ALTER TABLE t ADD COLUMN a int; asdf qwer;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-drop-column-and-index", "sql": "ALTER TABLE t DROP COLUMN a; CREATE INDEX CONCURRENTLY i ON t (b);", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["CREATE_INDEX_CONCURRENTLY", "DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-set-not-null-with-evidence", "sql": "ALTER TABLE t ALTER COLUMN a SET NOT NULL;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["SET_NOT_NULL"], "evidence": [{"identifier": "t.a", "path": "app/models.py"}]}
+{"id": "scenario-rename-table-with-evidence", "sql": "ALTER TABLE t RENAME TO u;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["RENAME_COLUMN"], "evidence": [{"identifier": "t", "path": "app/models.py"}]}
+{"id": "scenario-add-fk-and-drop", "sql": "ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (a) REFERENCES b(id); ALTER TABLE b DROP COLUMN c;", "target_major": 18, "expect_status": "complete", "expect_rule_ids": ["ADD_FK_CONSTRAINT", "DROP_COLUMN_REFERENCED"]}
+{"id": "scenario-unsupported-merge", "sql": "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}
+{"id": "scenario-unsupported-lock", "sql": "LOCK TABLE t IN ACCESS EXCLUSIVE MODE;", "target_major": 18, "expect_status": "unsupported", "expect_rule_ids": ["UNMODELED_STATEMENT"]}

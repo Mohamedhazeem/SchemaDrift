@@ -1,0 +1,88 @@
+# SchemaDrift values. Deploy-only configuration.
+# Secrets are never stored here. The chart references an externally managed
+# Secret via secret.existingSecret (secretRef); secret.create is a local
+# convenience that renders an empty Opaque skeleton to be populated by an
+# external/sealed secret manager, never by committing real values.
+
+replicaCount: 2
+
+image:
+  # Digest-pinned. CI publishes the image and records its sha256 digest here.
+  # Never use a floating tag such as `latest`.
+  repository: ghcr.io/schemadrift/schemadrift-api
+  digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Non-root, read-only rootfs, drop all capabilities. UID/GID are arbitrary
+# non-zero values; the image must not require root.
+securityContext:
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+
+service:
+  type: ClusterIP
+  port: 8000
+  targetPort: http
+
+# Capped resources (requests <= limits).
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "1.0"
+    memory: 1Gi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# Non-secret runtime configuration (SETUP.md section 8 names only).
+# Rendered into a ConfigMap and consumed via envFrom.
+config:
+  APP_ENV: production
+  APP_BASE_URL: "https://schemadrift.example.com"
+  API_BASE_URL: "https://api.schemadrift.example.com"
+  OIDC_ISSUER: ""
+  OIDC_CLIENT_ID: ""
+  OIDC_AUDIENCE: ""
+  OBJECT_STORAGE_ENDPOINT: ""
+  OBJECT_STORAGE_BUCKET: ""
+  SECRET_MANAGER_URI: ""
+  PRIMARY_MODEL_PROVIDER: ""
+  PRIMARY_MODEL_ID: ""
+  FALLBACK_MODEL_PROVIDER: ""
+  FALLBACK_MODEL_ID: ""
+  GITHUB_APP_ID: ""
+  GITHUB_APP_PRIVATE_KEY_SECRET_REF: ""
+  GITHUB_APP_INSTALLATION_ID: ""
+  GITHUB_API_BASE: "https://api.github.com"
+  MCP_SERVICE_AUDIENCE: ""
+  MCP_SERVICE_CLIENT_ID: ""
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  LANGFUSE_PUBLIC_KEY: ""
+  SCHEMADRIFT_MAX_ANALYSIS_COST_USD: "0.25"
+  SCHEMADRIFT_MAX_TOOL_CALLS: "8"
+  SCHEMADRIFT_MAX_REFLECTIONS: "2"
+  SCHEMADRIFT_MAX_LLM_CALLS: "3"
+
+secret:
+  # When false (default) the chart expects an externally managed Secret named
+  # below to already exist. When true an empty Opaque skeleton is rendered.
+  create: false
+  existingSecret: "schemadrift-secret"
+  # Populate only through an external/sealed secret manager. Keys mirror the
+  # secret names in SETUP.md section 8. Never commit real values.
+  data: {}
+
+# The runtime DB role is read-only and cannot own objects, bypass RLS, or write.
+# RLS on tenant tables plus application-level authorization are mandatory;
+# default_transaction_read_only is defense-in-depth, not the security boundary.

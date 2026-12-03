@@ -15,6 +15,6 @@
       "invoke_separator": "."
     }
   },
-  "integration": "kilocode",
-  "default_integration": "kilocode"
+  "integration": "opencode",
+  "default_integration": "opencode"
 }

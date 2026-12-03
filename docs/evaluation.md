@@ -79,6 +79,13 @@ evals/
 └── reports/
 ```
 
+> **Near-term delivery note (ADR-0007):** the 60-case golden migration corpus is
+> currently delivered as 62 cases in `evals/scenarios/scenarios.jsonl` (the
+> non-Tier-0 path the deterministic scenario harness consumes). The Tier-0
+> `evals/golden/` layout above remains the documented long-term target; migrating
+> fixtures into a wired `evals/golden/` loader is a separate, separately-approved
+> change.
+
 ## 3. Part A — Retrieval quality
 
 ### Metrics
@@ -236,18 +243,18 @@ Every run outputs `evals/reports/<commit-sha>-<dataset-version>.json` with:
 
 ```bash
 # Fast deterministic smoke suite
-uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.retrieval --dataset evals/retrieval --fail-on-threshold
 
-# Retrieval golden set
-uv run python -m schemadrift_eval.retrieval --dataset evals/golden/retrieval_queries.jsonl --top-k 5
-
-# Scenario + recovery suite (model calls mocked by default)
-uv run python -m schemadrift_eval.scenarios --dataset evals/scenarios --provider mock
+# Scenario suite (deterministic rule engine; no model calls)
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.scenarios --dataset evals/scenarios/scenarios.jsonl --fail-on-threshold
 
 # Security suite
 uv run pytest -q tests/security
 
 # Full eval (explicitly opt-in; requires provider credentials and spend cap)
+# NOTE: `schemadrift_eval.full` is not yet implemented (only smoke/retrieval/scenarios
+# ship today). This command is the documented target and will fail until that harness lands.
 SCHEMADRIFT_EVAL_ALLOW_PAID=true uv run python -m schemadrift_eval.full --max-cost-usd 5.00
 ```
 

@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install Python toolchain
+        run: uv sync --all-groups
+      - name: Ruff lint
+        run: uv run ruff check apps/api apps/mcp packages/python
+      - name: Ruff format
+        run: uv run ruff format --check apps/api apps/mcp packages/python
+      - name: mypy
+        run: uv run mypy apps/api/src apps/mcp/src packages/python/src
+      - name: Unit tests
+        run: uv run pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm run test -- --run
+      - name: Build
+        run: npm run build
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: uv sync --all-groups
+      - name: pip-audit
+        run: uv run pip-audit
+      - name: bandit
+        run: uv run bandit -q -r apps/api/src apps/mcp/src packages/python/src
+      - name: npm audit
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm audit --omit=dev
+
+  migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --all-groups
+      - name: Migration static checks
+        run: uv run python scripts/ci/check_migrations.py
+      - name: No production write tools
+        run: uv run python scripts/ci/check_no_production_write_tools.py
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --all-groups
+      - name: Documentation checks
+        run: uv run python scripts/ci/check_docs.py

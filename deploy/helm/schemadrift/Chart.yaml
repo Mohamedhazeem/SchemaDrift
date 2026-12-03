@@ -1,0 +1,10 @@
+apiVersion: v2
+name: schemadrift
+description: SchemaDrift PostgreSQL migration-risk analysis and review assistant
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - postgresql
+  - migration
+  - risk-analysis

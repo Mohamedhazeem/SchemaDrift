@@ -1,0 +1,145 @@
+# SchemaDrift local development stack. Deploy config only; no secrets baked in.
+# Required secrets are supplied through the ignored local .env via ${VAR:?}.
+# Images are digest-pinned placeholders; CI builds and records real sha256
+# digests. Never use a floating tag such as `latest`.
+
+name: schemadrift-dev
+
+services:
+  postgres:
+    image: postgres:18.7@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the ignored local env}
+      POSTGRES_DB: schemadrift
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../db/roles:/docker-entrypoint-initdb.d:ro
+    networks:
+      - internal
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d schemadrift"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+          pids: 512
+
+  app:
+    image: schemadrift-api:local@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    environment:
+      APP_ENV: development
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      API_BASE_URL: ${API_BASE_URL:-http://app:8000}
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in the ignored local env}
+      CHECKPOINT_DATABASE_URL: ${CHECKPOINT_DATABASE_URL:?set CHECKPOINT_DATABASE_URL in the ignored local env}
+      OIDC_ISSUER: ${OIDC_ISSUER:?set OIDC_ISSUER in the ignored local env}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?set OIDC_CLIENT_ID in the ignored local env}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?set OIDC_CLIENT_SECRET in the ignored local env}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:?set OIDC_AUDIENCE in the ignored local env}
+      SECRET_MANAGER_URI: ${SECRET_MANAGER_URI:?set SECRET_MANAGER_URI in the ignored local env}
+      PRIMARY_MODEL_PROVIDER: ${PRIMARY_MODEL_PROVIDER:?set PRIMARY_MODEL_PROVIDER in the ignored local env}
+      PRIMARY_MODEL_ID: ${PRIMARY_MODEL_ID:?set PRIMARY_MODEL_ID in the ignored local env}
+      PRIMARY_MODEL_API_KEY: ${PRIMARY_MODEL_API_KEY:?set PRIMARY_MODEL_API_KEY in the ignored local env}
+      MCP_SERVICE_AUDIENCE: ${MCP_SERVICE_AUDIENCE:?set MCP_SERVICE_AUDIENCE in the ignored local env}
+      MCP_SERVICE_CLIENT_ID: ${MCP_SERVICE_CLIENT_ID:?set MCP_SERVICE_CLIENT_ID in the ignored local env}
+      MCP_SERVICE_CLIENT_SECRET: ${MCP_SERVICE_CLIENT_SECRET:?set MCP_SERVICE_CLIENT_SECRET in the ignored local env}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:?set OTEL_EXPORTER_OTLP_ENDPOINT in the ignored local env}
+      PGOPTIONS: "-c default_transaction_read_only=on"
+      SCHEMADRIFT_MAX_ANALYSIS_COST_USD: "0.25"
+      SCHEMADRIFT_MAX_TOOL_CALLS: "8"
+      SCHEMADRIFT_MAX_REFLECTIONS: "2"
+      SCHEMADRIFT_MAX_LLM_CALLS: "3"
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+          pids: 512
+
+  mcp:
+    image: schemadrift-mcp:local@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    environment:
+      APP_ENV: development
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in the ignored local env}
+      MCP_SERVICE_AUDIENCE: ${MCP_SERVICE_AUDIENCE:?set MCP_SERVICE_AUDIENCE in the ignored local env}
+      MCP_SERVICE_CLIENT_ID: ${MCP_SERVICE_CLIENT_ID:?set MCP_SERVICE_CLIENT_ID in the ignored local env}
+      MCP_SERVICE_CLIENT_SECRET: ${MCP_SERVICE_CLIENT_SECRET:?set MCP_SERVICE_CLIENT_SECRET in the ignored local env}
+      SECRET_MANAGER_URI: ${SECRET_MANAGER_URI:?set SECRET_MANAGER_URI in the ignored local env}
+      PGOPTIONS: "-c default_transaction_read_only=on"
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 8080), timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+          pids: 512
+
+  sandbox:
+    image: schemadrift-sandbox:local@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    network_mode: "none"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+          pids: 256
+
+networks:
+  internal:
+    internal: true
+
+volumes:
+  pgdata:
