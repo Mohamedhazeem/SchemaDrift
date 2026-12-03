@@ -20,6 +20,7 @@ import asyncio
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -247,6 +248,8 @@ class HttpOutboundTransport:
         self._content_type = content_type
 
     async def send(self, *, destination: str, subject: str, body: str, credential: str) -> None:
+        if urllib.parse.urlparse(destination).scheme not in ("http", "https"):
+            raise ValueError("notification destination must be http(s)")
         payload = json.dumps({"subject": subject, "body": body}).encode("utf-8")
         request = urllib.request.Request(
             destination,
@@ -258,7 +261,8 @@ class HttpOutboundTransport:
 
     @staticmethod
     def _send_blocking(request: urllib.request.Request) -> None:
-        urllib.request.urlopen(request, timeout=10).close()  # noqa: S310 - allowlisted egress only
+        # Operator-configured egress, restricted to http(s) with the scheme validated in send().
+        urllib.request.urlopen(request, timeout=10).close()  # noqa: S310  # nosec B310
 
 
 def _split(value: str) -> tuple[str, ...]:
