@@ -308,3 +308,60 @@ Task: "Create AnalysisRun + AnalysisArtifact entities in packages/python/src/sch
 - [X] W07 [Docs] ADR-0008 (BFF + replay defense + Postgres system of record), UI guidelines, README/SETUP/env example/quickstart refreshed; e2e script documented
 - [ ] W08 [Tier-0, needs sign-off] Update `docs/security.md` and `docs/architecture.md` to describe BFF + jti replay defense (supersedes nonce design) per ADR-0008; requires explicit human approval per AGENTS.md
 - [ ] W09 [Follow-up] Persist findings/evidence rows (currently report is regenerated from coverage); replace per-node jti cache with shared store for multi-replica deployments
+
+## Phase 12: Convergence (2026-12-03)
+
+**CRITICAL — constitution MUST violations first:**
+
+- [X] T098 Report unsupported/ambiguous SQL as explicit unsupported/incomplete (never "no destructive change"/safe) and persist parse status + offending span in coverage per FR-007 / US1-AS3 (contradicts)
+- [X] T099 Implement independent sandbox reaper enforcing outer ≤1h orphan TTL (destroy past cleanup_deadline) per FR-029 (missing)
+
+**HIGH:**
+
+- [X] T100 Implement versioned secret/PII redaction ruleset for source/query snippets before model submission, persistence, and tracing, with "redaction prevented matching" limitation per FR-006 (missing)
+- [X] T101 Bind runbook_index_version, database profile revision, and source commit to the immutable analysis record per FR-003 / US1-AS1 (partial)
+- [X] T102 Implement plan-act-reflect-report StateGraph with typed state and deterministic nodes (authorization, parsing, rule eval, evidence validation, report persistence) and route analysis through it per FR-019 (missing)
+- [X] T103 Enforce budget/reflection caps (8 tool, 3 model, 40k/8k tokens, USD 0.25, ≤2 reflections) at runtime before each step per FR-023 / FR-024 (partial)
+- [X] T107 Wire AuditWriter/tool-invocation persistence so external side effects, authz decisions, tool/model calls, approvals, and sandbox lifecycle are audited per FR-044 (missing)
+- [X] T109 Provision constrained sandbox DB role and AST allowlist denying role/grant, extension install, procedural/DO/CALL, COPY PROGRAM, dblink/FDW, file/network functions; execute original DDL bytes per FR-030 / US5-AS2 (missing)
+- [X] T110 Wire retention purge to real analysis/evidence/audit data (add purge tables/role or repoint job) and schedule the controlled, audited purge job per FR-045 (partial)
+- [X] T111 Dispatch email + webhook approval notifications with configured destinations, transports, and egress allowlist per FR-046 (partial)
+
+**MEDIUM:**
+
+- [X] T112 Add compression-ratio / declared-vs-actual size sanity check to archive import per FR-005 (missing)
+- [X] T113 Detect and reject nested archives beyond policy in repository import per FR-005 (missing)
+- [X] T114 Resolve references against target schema and detect ambiguous names, leaving them unresolved per FR-009 (partial)
+- [X] T115 Wire versioned lock matrix (mode/impact/blocks/reason_code) into destructive/type/constraint rules per FR-010 / FR-011 (partial)
+- [X] T116 Add cost/throttle and SHARE_UPDATE_EXCLUSIVE caveats to concurrent-index findings; avoid unqualified impact "none" per FR-012 (partial)
+- [X] T117 Build bounded, relevance-filtered, redacted evidence envelope with typed ids for the model step (or mark the model step unavailable) per FR-018 (partial)
+- [X] T118 Add authorized-tool-selection planner bound to the analysis allowlist (no raw SQL / arbitrary path formation) per FR-020 (missing)
+- [X] T120 Add explicit tmpfs size cap to the sandbox service per FR-029 (partial)
+- [X] T121 Add pids and tmpfs_bytes to ResourceLimits/SandboxSpec and pass them to the backend per FR-029 (partial)
+- [X] T122 Invoke compare_plans in the sandbox result and surface environment_fingerprint + indicative/comparable note per FR-032 / US5-AS4 (partial)
+- [X] T123 Implement real per-run ContainerBackend adapter that provisions/destroys an ephemeral capped DB per run and test isolation per FR-029 (missing)
+- [X] T127 Update docs/security.md and docs/architecture.md to BFF + jti replay defense per ADR-0008 — Tier-0, requires explicit human sign-off per W08 (partial)
+- [X] T128 Grow retrieval eval corpus to 80–100 queries and add per-track + nDCG@5 metrics per SC-007 / NFR-4 (partial)
+- [X] T129 Implement full offline eval harness computing citation precision/coverage, task success, and unsafe-action blocking with no paid calls per SC-007 (missing)
+
+**LOW:**
+
+- [X] T130 Classify and reject hardlink entries (or document the platform limitation) in archive import per FR-005 (partial)
+- [X] T131 Clamp/validate any configured upload limit to ≤1 MiB (downward-only) sourced from settings per FR-001 (partial)
+- [X] T132 Add a version-compatibility dimension to findings (feature availability by target major) or mark compatibility UNKNOWN per FR-011 (partial)
+- [X] T134 Add report sections for coverage detail, snapshot ids, proposed plan, approval history, and audit refs in the web UI per FR-040 (partial)
+- [X] T135 Reconcile docs/security.md purge wording ("no automated purge worker" vs "controlled, audited purge job") per security.md §9 (contradicts)
+
+## Phase 13: Runtime integration (deferred)
+
+These are real spec requirements (FR-019–027, FR-035–039, FR-040/043/044/025) that require rewiring the live request path (`analyses.py`/`persistence.py`/`deps.py`) and changing the report shape / execution flow. They are deferred out of the current gate as one interdependent integration slice — do them together, starting with T105. Not a substitute for the spec; the product is not end-to-end until this phase lands.
+
+- [ ] T104 Route every tool/action through failure classification + bounded retry (3 attempts, backoff+jitter, deadlines); never retry terminal failures per FR-021 / FR-022 (partial)
+- [ ] T105 Wire durable approval store + TenantAwareCheckpointer resume through the API so approvals/checkpoints survive restart per FR-026 / FR-036 (partial)
+- [ ] T106 Re-authorize actor role, tenant, installation, repo permission, target branch, and action hash (with step-up) immediately before external write per FR-037 (partial)
+- [ ] T108 Add Tier-2 sandbox approval gate (interrupt + approval record with approver, payload hash, resource budget, 24h expiry) and approval screen showing image/digest, data source, caps, expected cost per FR-028 / FR-035 / US5-AS1 (missing)
+- [ ] T119 Add cancellation endpoint, idempotent create (client idempotency key), and typed partial/cancelled transitions per FR-025 (missing)
+- [ ] T124 Populate report audit_refs, proposed_plan, sandbox_results, and approval_history from their stores per FR-040 (partial)
+- [ ] T125 Emit partial/failed/awaiting-approval/cancelled states from the pipeline per FR-043 (partial)
+- [ ] T126 Persist immutable findings/evidence rows at analysis time and read them back (replace regenerate-from-coverage) per FR-040 / W09 (partial)
+- [ ] T133 Drive SSE progress from the durable checkpoint/graph and expose a resume entry point per FR-026 / US7-AS1 (partial)
