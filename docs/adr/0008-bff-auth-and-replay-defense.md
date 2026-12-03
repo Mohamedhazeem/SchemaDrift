@@ -72,6 +72,7 @@ Negative / accepted limitations:
 
 ## Compliance / Tier-0 note
 
-`docs/security.md` and `docs/architecture.md` state the previous nonce design; they were
-not modified in this change. Updating those documents to describe BFF + jti replay
-defense requires explicit human sign-off per AGENTS.md (Tier-0). Follow-up required.
+`docs/security.md` and `docs/architecture.md` previously stated the nonce design. With
+explicit human sign-off recorded on 2026-12-03 (T127), those documents now describe the
+BFF + `jti` replay-defense design (security.md §7/§8, architecture.md §1). No further
+Tier-0 change is required for this decision.

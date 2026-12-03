@@ -41,7 +41,7 @@
 
 ### 2.2 Request flow
 
-1. The browser obtains an OIDC session and calls the API. The API validates signature, issuer, audience, expiry, nonce/session, and membership. It does not trust client-supplied `tenant_id`.
+1. The browser obtains an OIDC session and calls the API. The API validates signature, issuer, audience, expiry, and membership; the BFF proxies same-origin with single-use, short-TTL upstream tokens (unique `jti`, replay-rejected) per ADR-0008. It does not trust client-supplied `tenant_id`.
 2. The API stores the migration artifact in encrypted object storage and records the tenant-bound metadata/hash. The analysis run pins database-profile revision, repository commit SHA, rule version, parser version, and model configuration.
 3. The agent loads a tenant-scoped immutable context and runs deterministic parsing. Parse errors, unsupported constructs, and ambiguous names become explicit diagnostics.
 4. The planner receives only the parsed object summary and tool schemas currently authorized for the tenant. It selects a finite set of inspection tasks; the server validates each plan before dispatch.
