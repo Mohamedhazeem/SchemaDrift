@@ -17,6 +17,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, Request
 
+from schemadrift.agent.approvals import InMemoryApprovalStore
 from schemadrift.api.middleware_auth import AuthError, get_actor_id, get_tenant_id
 from schemadrift.application.upload import validate_upload
 from schemadrift_core.analysis.parser.adapter import PARSER_VERSION, ParseOutcome, parse_migration
@@ -28,11 +29,13 @@ __all__ = [
     "AuthContext",
     "DefaultParser",
     "InMemoryAnalysisRepository",
+    "InMemoryApprovalStore",
     "InMemoryObjectStore",
     "InMemoryUnitOfWork",
     "ReferenceDirectory",
     "TenantContext",
     "get_analysis_repo",
+    "get_approval_store",
     "get_object_store",
     "get_parser",
     "get_reference_directory",
@@ -167,3 +170,7 @@ def get_parser() -> DefaultParser:
 
 def get_reference_directory() -> ReferenceDirectory:
     return ReferenceDirectory()
+
+
+def get_approval_store() -> InMemoryApprovalStore:
+    return InMemoryApprovalStore()
