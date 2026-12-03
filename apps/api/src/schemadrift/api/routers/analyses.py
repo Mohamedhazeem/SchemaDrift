@@ -20,8 +20,16 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 
 from schemadrift.agent.approvals import ApprovalStore
+from schemadrift.agent.sandbox_flow import (
+    SandboxFlowState,
+    SandboxRunner,
+    approval_view,
+    create_sandbox_approval,
+    resume_sandbox,
+)
 from schemadrift.api.deps import (
     AuthContext,
     DefaultParser,
@@ -34,9 +42,11 @@ from schemadrift.api.deps import (
     get_evidence_repo,
     get_finding_repo,
     get_idempotency_store,
+    get_notifier,
     get_object_store,
     get_parser,
     get_reference_directory,
+    get_sandbox_runner,
     get_uow,
     require_auth,
 )
@@ -393,3 +403,72 @@ async def resume_analysis(
     if report is not None:
         return _response(run, report)
     return _response(run, None)
+
+
+class SandboxRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action_type: str
+    fixture_id: str
+    postgres_image_digest: str
+    resource_limits: dict[str, Any]
+    expected_cost_micro_usd: int = 0
+    proposal_id: str | None = None
+
+
+@router.post("/{analysis_id}/sandbox", response_model=None)
+async def request_sandbox(
+    analysis_id: UUID,
+    body: SandboxRequest,
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
+    approvals: Annotated[ApprovalStore, Depends(get_approval_store)],
+    notifier: Annotated[Any, Depends(get_notifier)],
+    audit_refs: Annotated[InMemoryAuditRefStore, Depends(get_audit_ref_store)],
+) -> dict[str, Any] | JSONResponse:
+    run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
+    if run is None:
+        return _error_response(cross_tenant())
+    state: SandboxFlowState = {
+        "tenant_id": auth.tenant_id,
+        "analysis_id": analysis_id,
+        "proposal_id": UUID(body.proposal_id) if body.proposal_id else None,
+        "requested_by": auth.actor_id,
+        "action_type": body.action_type,
+        "fixture_id": body.fixture_id,
+        "postgres_image_digest": body.postgres_image_digest,
+        "resource_limits": body.resource_limits,
+        "expected_cost_micro_usd": body.expected_cost_micro_usd,
+    }
+    approval = await create_sandbox_approval(state, approvals, notifier)
+    audit_refs.add(auth.tenant_id, analysis_id, str(approval.id))
+    return {"status": AnalysisStatus.AWAITING_APPROVAL.value, "approval": approval_view(approval)}
+
+
+@router.post("/{analysis_id}/sandbox/resume", response_model=None)
+async def resume_sandbox_route(
+    analysis_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
+    approvals: Annotated[ApprovalStore, Depends(get_approval_store)],
+    runner: Annotated[SandboxRunner, Depends(get_sandbox_runner)],
+    audit_refs: Annotated[InMemoryAuditRefStore, Depends(get_audit_ref_store)],
+    approval_id: Annotated[str | None, Query()] = None,
+) -> dict[str, Any] | JSONResponse:
+    run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
+    if run is None:
+        return _error_response(cross_tenant())
+    approvals_for_run = approvals.list_by_analysis(auth.tenant_id, analysis_id)
+    if not approvals_for_run:
+        return _error_response(error(ErrorCode.VALIDATION_ERROR, message="no sandbox approval"))
+    approval = approvals_for_run[0]
+    if approval_id is not None and str(approval.id) != approval_id:
+        return _error_response(cross_tenant())
+    state: SandboxFlowState = {
+        "tenant_id": auth.tenant_id,
+        "analysis_id": analysis_id,
+        "approval_id": approval.id,
+    }
+    result = resume_sandbox(state, approvals, runner)
+    audit_refs.add(auth.tenant_id, analysis_id, str(approval.id))
+    return result

@@ -90,6 +90,28 @@ class Reconciler(Protocol):
     ) -> DraftPullRequest | None: ...
 
 
+@runtime_checkable
+class ExternalWriteAuthorizer(Protocol):
+    """Re-authorizes an external write immediately before it runs (FR-037, T106).
+
+    Implementations MUST raise :class:`ApprovalAccessDenied` when the actor role,
+    tenant, installation, repository permission, target branch, or action hash no
+    longer authorizes the exact approved action.
+    """
+
+    def authorize(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        installation_id: str,
+        owner: str,
+        repo: str,
+        base_branch: str,
+        action_hash: bytes,
+    ) -> None: ...
+
+
 class InMemoryApprovalStore:
     def __init__(self) -> None:
         self._items: dict[tuple[UUID, UUID], Approval] = {}
@@ -210,6 +232,7 @@ async def resume_after_approval(
     publisher: GitHubDraftPublisher,
     checkpointer: TenantAwareCheckpointer,
     reconciler: Reconciler | None = None,
+    authorizer: ExternalWriteAuthorizer | None = None,
 ) -> dict[str, Any]:
     tenant_id, _analysis_id = checkpointer.authorize_thread(config)
     approval_id = state.get("approval_id")
@@ -244,6 +267,16 @@ async def resume_after_approval(
     if not is_claimable(approval, now):
         return {"approval_status": approval.decision.value}
     payload = approval.action_payload
+    if authorizer is not None:
+        authorizer.authorize(
+            tenant_id=tenant_id,
+            actor_id=_fallback_actor(approval),
+            installation_id=state["installation_id"],
+            owner=state["owner"],
+            repo=str(payload["repo"]),
+            base_branch=str(payload["base_branch"]),
+            action_hash=approval.action_hash,
+        )
     in_progress = replace(approval, execution_status=ExecutionStatus.IN_PROGRESS)
     approvals.put(in_progress)
     try:

@@ -16,6 +16,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from schemadrift.agent.approvals import (
     ApprovalStore,
+    ExternalWriteAuthorizer,
     InMemoryApprovalStore,
     PRFlowState,
     Reconciler,
@@ -102,6 +103,7 @@ def build_graph(
     notifier: Notifier,
     store: ApprovalStore | None = None,
     reconciler: Reconciler | None = None,
+    authorizer: ExternalWriteAuthorizer | None = None,
 ) -> CompiledStateGraph[PRFlowState, Any, Any, Any]:
     approvals = store if store is not None else InMemoryApprovalStore()
 
@@ -110,7 +112,7 @@ def build_graph(
 
     async def resume_node(state: PRFlowState, config: RunnableConfig) -> dict[str, Any]:
         return await resume_after_approval(
-            state, config, approvals, publisher, checkpointer, reconciler
+            state, config, approvals, publisher, checkpointer, reconciler, authorizer
         )
 
     builder: StateGraph[PRFlowState, Any, Any, Any] = StateGraph(PRFlowState)

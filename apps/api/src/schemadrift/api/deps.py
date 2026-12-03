@@ -18,7 +18,7 @@ from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
 
-from schemadrift.agent.approvals import InMemoryApprovalStore
+from schemadrift.agent.approvals import ApprovalStore, InMemoryApprovalStore
 from schemadrift.api.middleware_auth import AuthError, get_actor_id, get_tenant_id
 from schemadrift.application.notifications import Notifier, build_notifier
 from schemadrift.application.upload import validate_upload
@@ -46,6 +46,7 @@ __all__ = [
     "InMemoryEvidenceRepository",
     "InMemoryFindingRepository",
     "InMemoryObjectStore",
+    "InMemorySandboxRunner",
     "InMemoryUnitOfWork",
     "ReferenceDirectory",
     "TenantContext",
@@ -59,6 +60,7 @@ __all__ = [
     "get_notifier",
     "get_parser",
     "get_reference_directory",
+    "get_sandbox_runner",
     "get_uow",
     "require_auth",
     "validate_upload",
@@ -260,12 +262,24 @@ def get_parser() -> DefaultParser:
     return DefaultParser()
 
 
-def get_finding_repo() -> FindingRepository:
-    return InMemoryFindingRepository()
+def get_finding_repo(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> FindingRepository:
+    if db is None:
+        return InMemoryFindingRepository()
+    from schemadrift.infrastructure.persistence import PostgresFindingRepository
+
+    return PostgresFindingRepository(db)
 
 
-def get_evidence_repo() -> EvidenceRepository:
-    return InMemoryEvidenceRepository()
+def get_evidence_repo(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> EvidenceRepository:
+    if db is None:
+        return InMemoryEvidenceRepository()
+    from schemadrift.infrastructure.persistence import PostgresEvidenceRepository
+
+    return PostgresEvidenceRepository(db)
 
 
 def get_reference_directory(
@@ -300,8 +314,17 @@ def _env_reference_directory() -> ReferenceDirectory:
     return ReferenceDirectory(profile_ids=parse(raw_profiles), snapshot_ids=parse(raw_snapshots))
 
 
-def get_approval_store() -> InMemoryApprovalStore:
-    return InMemoryApprovalStore()
+_APPROVAL_STORE = InMemoryApprovalStore()
+
+
+def get_approval_store(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> ApprovalStore:
+    if db is None:
+        return _APPROVAL_STORE
+    from schemadrift.infrastructure.persistence import PostgresApprovalStore
+
+    return PostgresApprovalStore(db)
 
 
 class InMemoryIdempotencyStore:
@@ -340,3 +363,30 @@ def get_audit_ref_store() -> InMemoryAuditRefStore:
 
 def get_notifier() -> Notifier:
     return build_notifier()
+
+
+class InMemorySandboxRunner:
+    """Deterministic fake sandbox runner; the real backend is an adapter (ADR-0006)."""
+
+    def run(
+        self,
+        *,
+        tenant_id: UUID,
+        analysis_id: UUID,
+        proposal_id: UUID | None,
+        fixture_id: str,
+        postgres_image_digest: str,
+        resource_limits: Mapping[str, Any],
+        action_type: str,
+    ) -> Any:
+        from schemadrift.agent.sandbox_flow import SandboxResult
+
+        return SandboxResult(
+            status="succeeded",
+            plan={"fixture_id": fixture_id, "action_type": action_type},
+            environment_fingerprint={"postgres_image_digest": postgres_image_digest},
+        )
+
+
+def get_sandbox_runner() -> InMemorySandboxRunner:
+    return InMemorySandboxRunner()
