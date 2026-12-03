@@ -1,3 +1,6 @@
+// Browser-side client for the BFF layer. All calls are same-origin (/api/*);
+// the BFF attaches the session bearer token to the upstream FastAPI request.
+
 import type {
   AnalysisProgress,
   AnalysisResponse,
@@ -12,37 +15,25 @@ import type {
   ReportStatus,
   Reversibility,
   Severity,
-} from "../features/analysis/types";
+} from "@/features/analysis/types";
+
+export interface AnalysisSummary {
+  analysisId: string;
+  status: AnalysisStatus;
+  projectId: string;
+  createdAt: string;
+  completedAt: string | null;
+  errorCode: string | null;
+}
+
+export interface AnalysisListPage {
+  items: AnalysisSummary[];
+  hasMore: boolean;
+}
 
 export interface HealthStatus {
   status: string;
-}
-
-export interface ReadyStatus {
-  status: string;
-  database_configured: boolean;
-}
-
-const API_BASE_URL = process.env.API_BASE_URL ?? "http://localhost:8000";
-
-export function apiUrl(path: string): string {
-  return `${API_BASE_URL}${path}`;
-}
-
-export async function getLiveness(signal?: AbortSignal): Promise<HealthStatus> {
-  const response = await fetch(apiUrl("/health/live"), { signal });
-  if (!response.ok) {
-    throw new Error(`liveness check failed with status ${response.status}`);
-  }
-  return (await response.json()) as HealthStatus;
-}
-
-export async function getReadiness(signal?: AbortSignal): Promise<ReadyStatus> {
-  const response = await fetch(apiUrl("/health/ready"), { signal });
-  if (!response.ok) {
-    throw new Error(`readiness check failed with status ${response.status}`);
-  }
-  return (await response.json()) as ReadyStatus;
+  database_configured?: boolean;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -79,15 +70,15 @@ function normalizeFinding(raw: unknown): Finding {
     id: asString(value.id),
     ruleId: asString(value.rule_id),
     title: asString(value.title),
-    severity: asString(value.severity) as Severity,
-    confidence: asString(value.confidence) as Confidence,
-    status: asString(value.status) as FindingStatus,
+    severity: asString(value.severity).toLowerCase() as Severity,
+    confidence: asString(value.confidence).toLowerCase() as Confidence,
+    status: asString(value.status).toLowerCase() as FindingStatus,
     summary: asString(value.summary),
     affectedObjects: asRecordArray(value.affected_objects),
     sourceSpan: asNullableRecord(value.source_span),
     evidenceIds: asStringArray(value.evidence_ids),
     recommendation: asRecord(value.recommendation),
-    reversibility: asString(value.reversibility) as Reversibility,
+    reversibility: asString(value.reversibility).toLowerCase() as Reversibility,
     unresolvedAssumptions: asStringArray(value.unresolved_assumptions),
   };
 }
@@ -104,7 +95,7 @@ function normalizeEvidence(raw: unknown): Evidence {
     contentHash: asString(value.content_hash),
     redactedExcerpt: asNullableString(value.redacted_excerpt),
     structuredValue: asRecord(value.structured_value),
-    validity: asString(value.validity) as EvidenceValidity,
+    validity: asString(value.validity).toLowerCase() as EvidenceValidity,
   };
 }
 
@@ -116,7 +107,7 @@ function normalizeReport(raw: unknown): Report | null {
   return {
     schemaVersion: asString(value.schema_version),
     analysisId: asString(value.analysis_id),
-    status: asString(value.status) as ReportStatus,
+    status: asString(value.status).toLowerCase() as ReportStatus,
     summary: asRecord(value.summary),
     overallRisk: asString(value.overall_risk),
     findings: asArray(value.findings).map(normalizeFinding),
@@ -138,7 +129,7 @@ function normalizeAnalysisResponse(raw: unknown): AnalysisResponse {
     analysisId: asString(value.analysis_id),
     tenantId: asString(value.tenant_id),
     projectId: asString(value.project_id),
-    status: asString(value.status) as AnalysisStatus,
+    status: asString(value.status).toLowerCase() as AnalysisStatus,
     createdAt: asString(value.created_at),
     completedAt: asNullableString(value.completed_at),
     errorCode: asNullableString(value.error_code),
@@ -147,41 +138,76 @@ function normalizeAnalysisResponse(raw: unknown): AnalysisResponse {
   };
 }
 
-export async function createAnalysis(
-  form: FormData,
-  signal?: AbortSignal,
-): Promise<AnalysisResponse> {
-  const response = await fetch(apiUrl("/analyses"), {
-    method: "POST",
-    body: form,
-    credentials: "include",
-    signal,
-  });
-  if (!response.ok) {
-    throw new Error(`analysis creation failed with status ${response.status}`);
+function normalizeSummary(raw: unknown): AnalysisSummary {
+  const value = asRecord(raw);
+  return {
+    analysisId: asString(value.analysis_id),
+    status: asString(value.status).toLowerCase() as AnalysisStatus,
+    projectId: asString(value.project_id),
+    createdAt: asString(value.created_at),
+    completedAt: asNullableString(value.completed_at),
+    errorCode: asNullableString(value.error_code),
+  };
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+  ) {
+    super(`API request failed with ${status} (${code})`);
+    this.name = "ApiError";
   }
-  return normalizeAnalysisResponse(await response.json());
+}
+
+async function parseError(response: Response): Promise<never> {
+  let code = "unknown";
+  try {
+    const body = (await response.json()) as unknown;
+    const detail = asRecord(asRecord(body).detail);
+    code = asString(detail.code) || asString(asRecord(body).error) || code;
+  } catch {
+    // non-JSON body: keep generic code
+  }
+  throw new ApiError(response.status, code);
+}
+
+async function readJson<T>(response: Response, normalize: (raw: unknown) => T): Promise<T> {
+  if (!response.ok) await parseError(response);
+  return normalize(await response.json());
+}
+
+export async function createAnalysis(form: FormData, signal?: AbortSignal): Promise<AnalysisResponse> {
+  const response = await fetch("/api/analyses", { method: "POST", body: form, signal });
+  return readJson(response, normalizeAnalysisResponse);
+}
+
+export async function listAnalyses(
+  { limit = 20, offset = 0 }: { limit?: number; offset?: number } = {},
+  signal?: AbortSignal,
+): Promise<AnalysisListPage> {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const response = await fetch(`/api/analyses?${params}`, { signal });
+  return readJson(response, (raw) => {
+    const value = asRecord(raw);
+    return {
+      items: asArray(value.items).map(normalizeSummary),
+      hasMore: Boolean(value.has_more),
+    };
+  });
 }
 
 export async function getAnalysis(id: string, signal?: AbortSignal): Promise<AnalysisResponse> {
-  const response = await fetch(apiUrl(`/analyses/${encodeURIComponent(id)}`), {
-    credentials: "include",
-    signal,
-  });
-  if (!response.ok) {
-    throw new Error(`analysis retrieval failed with status ${response.status}`);
-  }
-  return normalizeAnalysisResponse(await response.json());
+  const response = await fetch(`/api/analyses/${encodeURIComponent(id)}`, { signal });
+  return readJson(response, normalizeAnalysisResponse);
 }
 
 export function subscribeEvents(
   id: string,
   onProgress: (progress: AnalysisProgress) => void,
-  signal?: AbortSignal,
-): EventSource {
-  const source = new EventSource(apiUrl(`/analyses/${encodeURIComponent(id)}/events`), {
-    withCredentials: true,
-  });
+  onError?: () => void,
+): () => void {
+  const source = new EventSource(`/api/analyses/${encodeURIComponent(id)}/events`);
   const handle = (event: MessageEvent<string>): void => {
     try {
       const data = JSON.parse(event.data) as Record<string, unknown>;
@@ -190,14 +216,12 @@ export function subscribeEvents(
       onProgress({ status: "unknown", threadId: null });
     }
   };
+  const onTerminal = (event: MessageEvent<string>): void => {
+    handle(event);
+    source.close();
+  };
   source.addEventListener("progress", handle as EventListener);
-  source.addEventListener("terminal", handle as EventListener);
-  if (signal) {
-    if (signal.aborted) {
-      source.close();
-    } else {
-      signal.addEventListener("abort", () => source.close(), { once: true });
-    }
-  }
-  return source;
+  source.addEventListener("terminal", onTerminal as EventListener);
+  if (onError) source.addEventListener("error", onError);
+  return () => source.close();
 }
