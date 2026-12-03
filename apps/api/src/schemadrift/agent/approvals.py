@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,11 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.types import interrupt
 
 from schemadrift.agent.checkpointer import TenantAwareCheckpointer
-from schemadrift.application.notifications import NotificationRequest, Notifier
+from schemadrift.application.notifications import (
+    NotificationRequest,
+    Notifier,
+    default_destinations,
+)
 from schemadrift_core.application.ports.github import DraftPullRequest, GitHubDraftPublisher
 from schemadrift_core.domain.approval import (
     Approval,
@@ -183,7 +188,7 @@ async def request_github_draft_pr(
                 subject=f"Approval required: draft pull request for {analysis_id}",
                 body=f"Analysis {analysis_id} requests a GitHub draft pull request.",
             ),
-            (),
+            default_destinations(os.environ),
         )
     interrupt({"approval_id": str(approval.id), "action_hash": action_hash.hex()})
     return {"approval_id": approval.id, "action_hash": action_hash.hex()}

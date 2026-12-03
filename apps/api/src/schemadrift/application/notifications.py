@@ -16,8 +16,12 @@ adapters supplied by the composition root.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import os
 import re
-from collections.abc import Collection, Sequence
+import urllib.request
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
@@ -217,5 +221,85 @@ __all__ = [
     "Notifier",
     "OutboundTransport",
     "SecretResolver",
+    "build_notifier",
+    "default_destinations",
     "redact_body",
 ]
+
+
+class EnvSecretResolver:
+    """Resolve a ``secret_ref`` of the form ``env:NAME`` from the environment."""
+
+    def resolve(self, secret_ref: str) -> str:
+        if not secret_ref.startswith("env:"):
+            raise ValueError("unsupported secret_ref scheme")
+        name = secret_ref[len("env:") :]
+        value = os.environ.get(name, "")
+        if not value:
+            raise RuntimeError("secret unresolved")
+        return value
+
+
+class HttpOutboundTransport:
+    """Minimal outbound HTTP transport for email/webhook egress adapters."""
+
+    def __init__(self, *, content_type: str = "application/json") -> None:
+        self._content_type = content_type
+
+    async def send(self, *, destination: str, subject: str, body: str, credential: str) -> None:
+        payload = json.dumps({"subject": subject, "body": body}).encode("utf-8")
+        request = urllib.request.Request(
+            destination,
+            data=payload,
+            headers={"Content-Type": self._content_type, "Authorization": f"Bearer {credential}"},
+            method="POST",
+        )
+        await asyncio.to_thread(self._send_blocking, request)
+
+    @staticmethod
+    def _send_blocking(request: urllib.request.Request) -> None:
+        urllib.request.urlopen(request, timeout=10).close()  # noqa: S310 - allowlisted egress only
+
+
+def _split(value: str) -> tuple[str, ...]:
+    return tuple(part.strip() for part in value.split(",") if part.strip())
+
+
+def default_destinations(env: Mapping[str, str]) -> tuple[NotificationDestination, ...]:
+    destinations: list[NotificationDestination] = []
+    for address in _split(env.get("SCHEMADRIFT_APPROVER_EMAILS", "")):
+        destinations.append(
+            NotificationDestination(
+                channel=NotificationChannel.EMAIL,
+                address=address,
+                secret_ref=env.get("SCHEMADRIFT_EMAIL_SECRET_REF") or None,
+            )
+        )
+    for address in _split(env.get("SCHEMADRIFT_APPROVER_WEBHOOKS", "")):
+        destinations.append(
+            NotificationDestination(
+                channel=NotificationChannel.WEBHOOK,
+                address=address,
+                secret_ref=env.get("SCHEMADRIFT_WEBHOOK_SECRET_REF") or None,
+            )
+        )
+    return tuple(destinations)
+
+
+def build_notifier(env: Mapping[str, str] | None = None) -> Notifier:
+    environment = os.environ if env is None else env
+    allowlist = frozenset(_split(environment.get("SCHEMADRIFT_EGRESS_ALLOWLIST", "")))
+    has_email = bool(environment.get("SCHEMADRIFT_APPROVER_EMAILS"))
+    has_webhook = bool(environment.get("SCHEMADRIFT_APPROVER_WEBHOOKS"))
+    return Notifier(
+        in_app_sink=_LoggingInAppSink(),
+        email_transport=HttpOutboundTransport() if has_email else None,
+        webhook_transport=HttpOutboundTransport() if has_webhook else None,
+        secret_resolver=EnvSecretResolver(),
+        egress_allowlist=allowlist,
+    )
+
+
+class _LoggingInAppSink:
+    async def deliver(self, request: NotificationRequest) -> None:
+        return None
