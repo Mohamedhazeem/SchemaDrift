@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol, TypeVar, runtime_checkable
 from uuid import UUID
 
+from schemadrift_core.domain.analysis import AnalysisRun
+
 TENANT_GUC = "app.tenant_id"
 ACTOR_GUC = "app.actor_id"
 _ALLOWED_GUCS = frozenset({TENANT_GUC, ACTOR_GUC})
@@ -73,13 +75,22 @@ def tenant_context_statements(context: TenantContext) -> Sequence[SetConfigState
 class Repository(Protocol[EntityT]):
     def get_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> EntityT | None: ...
 
-    def list_by_tenant(self, tenant_id: UUID, *, limit: int | None = None) -> Sequence[EntityT]: ...
+    def list_by_tenant(
+        self, tenant_id: UUID, *, limit: int | None = None, offset: int = 0
+    ) -> Sequence[EntityT]: ...
 
     def update_by_tenant_and_id(
         self, tenant_id: UUID, id: UUID, **changes: Any
     ) -> EntityT | None: ...
 
     def delete_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> bool: ...
+
+
+@runtime_checkable
+class AnalysisRunRepository(Repository[AnalysisRun], Protocol):
+    """Write-capable repository for analysis runs (composition root dependency)."""
+
+    def add(self, run: AnalysisRun) -> None: ...
 
 
 @runtime_checkable
