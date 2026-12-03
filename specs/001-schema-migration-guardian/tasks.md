@@ -212,14 +212,14 @@
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T077 [P] Add MCP server auth/scope negative tests in `tests/contract/test_mcp_auth.py`
-- [ ] T078 [P] Add evaluation harness (smoke/retrieval/scenarios) in `evals/`, `packages/python/src/schemadrift_eval/`
-- [ ] T079 [P] Add Bandit/pip-audit/`npm audit`/gitleaks to CI in `.github/workflows/ci.yml`
-- [ ] T080 [P] Add observability dashboards + alert rules in `infra/deploy/`
-- [ ] T081 Security hardening pass (headers, CSRF, cookie flags) in `apps/api/src/schemadrift/api/`
-- [ ] T082 Performance pass (P50/P95, cost) against reference fixture in `evals/scenarios/`
-- [ ] T083 Run `quickstart.md` validation end-to-end
-- [ ] T084 Update README + `docs/portfolio.md` with measured metrics + limitations
+- [X] T077 [P] Add MCP server auth/scope negative tests in `tests/contract/test_mcp_auth.py`
+- [X] T078 [P] Add evaluation harness (smoke/retrieval/scenarios) in `evals/`, `packages/python/src/schemadrift_eval/`
+- [X] T079 [P] Add Bandit/pip-audit/`npm audit`/gitleaks to CI in `.github/workflows/ci.yml`
+- [X] T080 [P] Add observability dashboards + alert rules in `infra/deploy/`
+- [X] T081 Security hardening pass (headers, CSRF, cookie flags) in `apps/api/src/schemadrift/api/`
+- [X] T082 Performance pass (P50/P95, cost) against reference fixture in `evals/scenarios/`
+- [X] T083 Run `quickstart.md` validation end-to-end
+- [X] T084 Update README + `docs/portfolio.md` with measured metrics + limitations
 - [X] T085 Verify `docs/security.md` §9 retention matches the ADR (T086) — release blocker
 
 ---
