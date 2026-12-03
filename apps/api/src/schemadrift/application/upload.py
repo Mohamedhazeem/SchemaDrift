@@ -59,7 +59,11 @@ class UploadedMigration:
 def validate_upload(
     data: bytes, *, filename: str, max_bytes: int = _DEFAULT_MAX_BYTES
 ) -> UploadedMigration:
-    if len(data) > max_bytes:
+    # Downward-only: a caller may tighten the limit but never raise it above 1 MiB.
+    effective_max = min(max_bytes, _DEFAULT_MAX_BYTES)
+    if effective_max <= 0:
+        raise UploadValidationError("migration size limit must be positive")
+    if len(data) > effective_max:
         raise UploadValidationError("migration exceeds the maximum allowed size")
     if not data:
         raise UploadValidationError("migration is empty")

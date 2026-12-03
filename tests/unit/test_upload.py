@@ -83,3 +83,14 @@ def test_uploaded_migration_is_immutable() -> None:
     result = validate_upload(b"select 1;", filename="001.sql")
     with pytest.raises(FrozenInstanceError):
         result.size = 1  # type: ignore[misc]
+
+
+def test_limit_cannot_be_raised_above_default() -> None:
+    data = b"x" * 1_048_577
+    with pytest.raises(UploadValidationError):
+        validate_upload(data, filename="001.sql", max_bytes=10 * 1_048_576)
+
+
+def test_non_positive_limit_is_rejected() -> None:
+    with pytest.raises(UploadValidationError):
+        validate_upload(b"select 1;", filename="001.sql", max_bytes=0)
