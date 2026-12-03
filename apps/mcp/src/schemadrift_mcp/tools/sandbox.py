@@ -8,7 +8,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from schemadrift_core.analysis.proposal import MigrationProposal, ProposalStage, RecoveryMode
+from schemadrift_core.analysis.proposal import (
+    MigrationProposal,
+    PlanEnvironment,
+    ProposalStage,
+    RecoveryMode,
+    compare_plans,
+)
 from schemadrift_mcp.registry.manifest import compute_description_hash
 from schemadrift_sandbox.executor import Connection, execute_plan
 from schemadrift_sandbox.planner import generate_candidate_plan
@@ -104,6 +110,16 @@ def _sandbox_spec(plan_resource_limits: ResourceLimits) -> SandboxSpec:
     )
 
 
+def _comparison(plan: object) -> dict[str, Any]:
+    env = PlanEnvironment(postgres_version="18.7", settings=frozenset(), fixture_id=_FIXTURE_ID)
+    result = compare_plans(env, plan, env, plan)
+    return {
+        "comparable": result.comparable,
+        "differences": list(result.differences),
+        "note": result.note,
+    }
+
+
 def _build_results(
     *,
     sandbox_run_id: UUID,
@@ -191,6 +207,12 @@ def execute_sandbox_plan(
         "outcome_status": outcome.status,
         "execution_limited": execution.limited,
         "mode": "plain_explain",
+        "environment_fingerprint": {
+            "postgres_image_digest": _POSTGRES_IMAGE_DIGEST,
+            "fixture_id": _FIXTURE_ID,
+            "settings": {},
+        },
+        "comparison": _comparison(plan),
     }
     return SandboxPlanOutput(
         sandbox_results=sandbox_results,

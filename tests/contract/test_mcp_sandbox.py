@@ -212,6 +212,17 @@ def test_execute_valid_call_returns_results() -> None:
     assert len(backend.destroyed) == 1
 
 
+def test_execute_surfaces_environment_fingerprint_and_comparison() -> None:
+    backend = _FakeBackend()
+
+    output = execute_sandbox_plan(backend, _conn_factory, _raw(), _context(), _context())
+
+    assert output.coverage["environment_fingerprint"]["fixture_id"]
+    comparison = output.coverage["comparison"]
+    assert comparison["comparable"] is True
+    assert comparison["note"]
+
+
 def test_execute_does_not_leak_secret() -> None:
     backend = _FakeBackend()
 
