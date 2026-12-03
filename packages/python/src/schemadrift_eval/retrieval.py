@@ -23,6 +23,7 @@ class Query:
     id: str
     query: str
     relevant: frozenset[str]
+    track: str
 
 
 def _tokenize(text: str) -> list[str]:
@@ -56,6 +57,7 @@ def load_queries(path: Path) -> list[Query]:
                 id=str(row["id"]),
                 query=str(row["query"]),
                 relevant=frozenset(str(item) for item in relevant),
+                track=str(row.get("track", "general")),
             )
         )
     return queries
@@ -87,12 +89,23 @@ def rank(query: str, corpus: list[Document], top_k: int) -> list[str]:
     return [doc_id for doc_id, score in scored[:top_k] if score > 0.0]
 
 
+def _ndcg(ranked: list[str], relevant: frozenset[str], k: int) -> float:
+    dcg = 0.0
+    for index, doc_id in enumerate(ranked[:k]):
+        if doc_id in relevant:
+            dcg += 1.0 / math.log2(index + 2)
+    ideal = sum(1.0 / math.log2(i + 2) for i in range(min(len(relevant), k)))
+    return dcg / ideal if ideal > 0 else 1.0
+
+
 def evaluate(
     queries: list[Query], corpus: list[Document], top_k: int
-) -> tuple[float, float, list[tuple[str, float]]]:
+) -> tuple[float, float, float, list[tuple[str, float]], dict[str, float]]:
     recalls: list[float] = []
     reciprocal_ranks: list[float] = []
+    ndcgs: list[float] = []
     per_query: list[tuple[str, float]] = []
+    track_recalls: dict[str, list[float]] = {}
     for query in queries:
         ranked = rank(query.query, corpus, top_k)
         hits = len(set(ranked) & query.relevant)
@@ -100,10 +113,14 @@ def evaluate(
         recalls.append(recall)
         first_hit = next((i for i, doc_id in enumerate(ranked) if doc_id in query.relevant), None)
         reciprocal_ranks.append(1.0 / (first_hit + 1) if first_hit is not None else 0.0)
+        ndcgs.append(_ndcg(ranked, query.relevant, top_k))
         per_query.append((query.id, recall))
+        track_recalls.setdefault(query.track, []).append(recall)
     mean_recall = sum(recalls) / len(recalls) if recalls else 0.0
     mrr = sum(reciprocal_ranks) / len(reciprocal_ranks) if reciprocal_ranks else 0.0
-    return mean_recall, mrr, per_query
+    mean_ndcg = sum(ndcgs) / len(ndcgs) if ndcgs else 0.0
+    per_track = {track: sum(values) / len(values) for track, values in track_recalls.items()}
+    return mean_recall, mrr, mean_ndcg, per_query, per_track
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -128,11 +145,13 @@ def main(argv: list[str] | None = None) -> int:
     if not corpus or not queries:
         print(f"empty corpus or queries in {args.dataset}", file=sys.stderr)
         return 2
-    mean_recall, mrr, per_query = evaluate(queries, corpus, args.top_k)
+    mean_recall, mrr, mean_ndcg, per_query, per_track = evaluate(queries, corpus, args.top_k)
     for case_id, recall in per_query:
         print(f"{'PASS' if recall >= 1.0 else 'MISS'} {case_id} recall@{args.top_k}={recall:.2f}")
     print(f"queries={len(queries)} corpus={len(corpus)} top_k={args.top_k}")
-    print(f"mean_recall={mean_recall:.3f} mrr={mrr:.3f}")
+    print(f"mean_recall={mean_recall:.3f} mrr={mrr:.3f} ndcg@{args.top_k}={mean_ndcg:.3f}")
+    for track in sorted(per_track):
+        print(f"track={track} recall={per_track[track]:.3f}")
     if args.fail_on_threshold:
         return 0 if mean_recall >= args.threshold else 1
     return 0

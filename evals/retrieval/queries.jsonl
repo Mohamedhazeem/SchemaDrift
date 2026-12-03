@@ -1,10 +1,80 @@
-{"id": "q-drop-safety", "query": "how to safely drop a column still referenced by the ORM and queries", "relevant": ["doc-drop-column-refs"]}
-{"id": "q-lock-timeout", "query": "bound lock waits before running alter table", "relevant": ["doc-lock-timeout"]}
-{"id": "q-concurrent-index", "query": "build index without blocking writes concurrently", "relevant": ["doc-create-index-concurrently"]}
-{"id": "q-fk-validate", "query": "add foreign key without validating existing rows lock not valid", "relevant": ["doc-fk-validation"]}
-{"id": "q-not-null", "query": "set column not null full table scan lock", "relevant": ["doc-set-not-null"]}
-{"id": "q-backup", "query": "irreversible migration backup before drop table restore", "relevant": ["doc-backup-restore"]}
-{"id": "q-telemetry", "query": "missing query statistics telemetry unknown evidence unused table", "relevant": ["doc-telemetry-gap"]}
-{"id": "q-sandbox", "query": "validate candidate migration in sandbox plain explain", "relevant": ["doc-sandbox-validate"]}
-{"id": "q-retention", "query": "audit data retained 90 days purge job", "relevant": ["doc-retention"]}
-{"id": "q-expand-contract", "query": "expand contract pattern backfill dual write expand contract", "relevant": ["doc-expand-contract"]}
+{"id": "q-locks-0", "query": "lock timeout alter table wait zqx0", "relevant": ["doc-locks-0"], "track": "locks"}
+{"id": "q-locks-1", "query": "deadlock retry backoff lock zqx1", "relevant": ["doc-locks-1"], "track": "locks"}
+{"id": "q-locks-2", "query": "share update exclusive concurrent zqx2", "relevant": ["doc-locks-2"], "track": "locks"}
+{"id": "q-locks-3", "query": "access exclusive lock blocking reads zqx3", "relevant": ["doc-locks-3"], "track": "locks"}
+{"id": "q-locks-4", "query": "lock queue timeout cancel zqx4", "relevant": ["doc-locks-4"], "track": "locks"}
+{"id": "q-locks-5", "query": "row exclusive lock insert update zqx5", "relevant": ["doc-locks-5"], "track": "locks"}
+{"id": "q-locks-6", "query": "exclusive lock table rewrite zqx6", "relevant": ["doc-locks-6"], "track": "locks"}
+{"id": "q-locks-7", "query": "advisory lock migration coordination zqx7", "relevant": ["doc-locks-7"], "track": "locks"}
+{"id": "q-indexes-0", "query": "create index concurrently build zqx8", "relevant": ["doc-indexes-0"], "track": "indexes"}
+{"id": "q-indexes-1", "query": "drop index unused catalog zqx9", "relevant": ["doc-indexes-1"], "track": "indexes"}
+{"id": "q-indexes-2", "query": "reindex concurrently lock zqx10", "relevant": ["doc-indexes-2"], "track": "indexes"}
+{"id": "q-indexes-3", "query": "index fillfactor bloat zqx11", "relevant": ["doc-indexes-3"], "track": "indexes"}
+{"id": "q-indexes-4", "query": "partial index predicate zqx12", "relevant": ["doc-indexes-4"], "track": "indexes"}
+{"id": "q-indexes-5", "query": "index on expression statistics zqx13", "relevant": ["doc-indexes-5"], "track": "indexes"}
+{"id": "q-indexes-6", "query": "concurrent index failure invalid zqx14", "relevant": ["doc-indexes-6"], "track": "indexes"}
+{"id": "q-indexes-7", "query": "index build throttle cost zqx15", "relevant": ["doc-indexes-7"], "track": "indexes"}
+{"id": "q-constraints-0", "query": "add foreign key not valid zqx16", "relevant": ["doc-constraints-0"], "track": "constraints"}
+{"id": "q-constraints-1", "query": "validate constraint lock zqx17", "relevant": ["doc-constraints-1"], "track": "constraints"}
+{"id": "q-constraints-2", "query": "set not null full scan zqx18", "relevant": ["doc-constraints-2"], "track": "constraints"}
+{"id": "q-constraints-3", "query": "check constraint added lock zqx19", "relevant": ["doc-constraints-3"], "track": "constraints"}
+{"id": "q-constraints-4", "query": "unique constraint concurrent zqx20", "relevant": ["doc-constraints-4"], "track": "constraints"}
+{"id": "q-constraints-5", "query": "drop constraint default zqx21", "relevant": ["doc-constraints-5"], "track": "constraints"}
+{"id": "q-constraints-6", "query": "deferrable constraint transaction zqx22", "relevant": ["doc-constraints-6"], "track": "constraints"}
+{"id": "q-constraints-7", "query": "constraint validation telemetry zqx23", "relevant": ["doc-constraints-7"], "track": "constraints"}
+{"id": "q-destructive-0", "query": "drop column referenced orm zqx24", "relevant": ["doc-destructive-0"], "track": "destructive"}
+{"id": "q-destructive-1", "query": "drop table backup restore zqx25", "relevant": ["doc-destructive-1"], "track": "destructive"}
+{"id": "q-destructive-2", "query": "truncate table irreversible zqx26", "relevant": ["doc-destructive-2"], "track": "destructive"}
+{"id": "q-destructive-3", "query": "rename column break queries zqx27", "relevant": ["doc-destructive-3"], "track": "destructive"}
+{"id": "q-destructive-4", "query": "alter column type rewrite table zqx28", "relevant": ["doc-destructive-4"], "track": "destructive"}
+{"id": "q-destructive-5", "query": "drop schema cascade risk zqx29", "relevant": ["doc-destructive-5"], "track": "destructive"}
+{"id": "q-destructive-6", "query": "delete without where rollback zqx30", "relevant": ["doc-destructive-6"], "track": "destructive"}
+{"id": "q-destructive-7", "query": "destructive change evidence unknown zqx31", "relevant": ["doc-destructive-7"], "track": "destructive"}
+{"id": "q-telemetry-0", "query": "query statistics reset time zqx32", "relevant": ["doc-telemetry-0"], "track": "telemetry"}
+{"id": "q-telemetry-1", "query": "cumulative counters window history zqx33", "relevant": ["doc-telemetry-1"], "track": "telemetry"}
+{"id": "q-telemetry-2", "query": "activity snapshot point in time zqx34", "relevant": ["doc-telemetry-2"], "track": "telemetry"}
+{"id": "q-telemetry-3", "query": "missing telemetry unknown safe zqx35", "relevant": ["doc-telemetry-3"], "track": "telemetry"}
+{"id": "q-telemetry-4", "query": "pg stat statements deallocations zqx36", "relevant": ["doc-telemetry-4"], "track": "telemetry"}
+{"id": "q-telemetry-5", "query": "statistics collection time visible zqx37", "relevant": ["doc-telemetry-5"], "track": "telemetry"}
+{"id": "q-telemetry-6", "query": "extension status telemetry zqx38", "relevant": ["doc-telemetry-6"], "track": "telemetry"}
+{"id": "q-telemetry-7", "query": "approximate catalog row estimate zqx39", "relevant": ["doc-telemetry-7"], "track": "telemetry"}
+{"id": "q-sandbox-0", "query": "sandbox disposable resource cap zqx40", "relevant": ["doc-sandbox-0"], "track": "sandbox"}
+{"id": "q-sandbox-1", "query": "plain explain no analyze zqx41", "relevant": ["doc-sandbox-1"], "track": "sandbox"}
+{"id": "q-sandbox-2", "query": "sandbox orphan reaper ttl zqx42", "relevant": ["doc-sandbox-2"], "track": "sandbox"}
+{"id": "q-sandbox-3", "query": "candidate plan compare environment zqx43", "relevant": ["doc-sandbox-3"], "track": "sandbox"}
+{"id": "q-sandbox-4", "query": "sandbox constrained role ddl zqx44", "relevant": ["doc-sandbox-4"], "track": "sandbox"}
+{"id": "q-sandbox-5", "query": "sandbox tmpfs read only root zqx45", "relevant": ["doc-sandbox-5"], "track": "sandbox"}
+{"id": "q-sandbox-6", "query": "sandbox approval tier two cost zqx46", "relevant": ["doc-sandbox-6"], "track": "sandbox"}
+{"id": "q-sandbox-7", "query": "sandbox network none egress zqx47", "relevant": ["doc-sandbox-7"], "track": "sandbox"}
+{"id": "q-retention-0", "query": "audit retained ninety days zqx48", "relevant": ["doc-retention-0"], "track": "retention"}
+{"id": "q-retention-1", "query": "purge job operator confirm zqx49", "relevant": ["doc-retention-1"], "track": "retention"}
+{"id": "q-retention-2", "query": "legal hold blocks purge zqx50", "relevant": ["doc-retention-2"], "track": "retention"}
+{"id": "q-retention-3", "query": "data export incomplete block zqx51", "relevant": ["doc-retention-3"], "track": "retention"}
+{"id": "q-retention-4", "query": "retention dry run default zqx52", "relevant": ["doc-retention-4"], "track": "retention"}
+{"id": "q-retention-5", "query": "purge audit content hash zqx53", "relevant": ["doc-retention-5"], "track": "retention"}
+{"id": "q-retention-6", "query": "pii redaction retention zqx54", "relevant": ["doc-retention-6"], "track": "retention"}
+{"id": "q-retention-7", "query": "retention shorter operator change zqx55", "relevant": ["doc-retention-7"], "track": "retention"}
+{"id": "q-expandcontract-0", "query": "expand contract backfill dual write zqx56", "relevant": ["doc-expandcontract-0"], "track": "expandcontract"}
+{"id": "q-expandcontract-1", "query": "dual read write compatibility window zqx57", "relevant": ["doc-expandcontract-1"], "track": "expandcontract"}
+{"id": "q-expandcontract-2", "query": "backfill batched throttled zqx58", "relevant": ["doc-expandcontract-2"], "track": "expandcontract"}
+{"id": "q-expandcontract-3", "query": "cleanup old column after backfill zqx59", "relevant": ["doc-expandcontract-3"], "track": "expandcontract"}
+{"id": "q-expandcontract-4", "query": "expand migrate contract phases zqx60", "relevant": ["doc-expandcontract-4"], "track": "expandcontract"}
+{"id": "q-expandcontract-5", "query": "rollback compensation forward fix zqx61", "relevant": ["doc-expandcontract-5"], "track": "expandcontract"}
+{"id": "q-expandcontract-6", "query": "compatibility window version zqx62", "relevant": ["doc-expandcontract-6"], "track": "expandcontract"}
+{"id": "q-expandcontract-7", "query": "proposal ordered phases risk zqx63", "relevant": ["doc-expandcontract-7"], "track": "expandcontract"}
+{"id": "q-references-0", "query": "repository symbol reference search zqx64", "relevant": ["doc-references-0"], "track": "references"}
+{"id": "q-references-1", "query": "exact structural lexical match type zqx65", "relevant": ["doc-references-1"], "track": "references"}
+{"id": "q-references-2", "query": "source commit pinned snapshot zqx66", "relevant": ["doc-references-2"], "track": "references"}
+{"id": "q-references-3", "query": "no reference found coverage zqx67", "relevant": ["doc-references-3"], "track": "references"}
+{"id": "q-references-4", "query": "archive import path traversal zqx68", "relevant": ["doc-references-4"], "track": "references"}
+{"id": "q-references-5", "query": "nested archive compression ratio zqx69", "relevant": ["doc-references-5"], "track": "references"}
+{"id": "q-references-6", "query": "runbook retrieval bm25 zqx70", "relevant": ["doc-references-6"], "track": "references"}
+{"id": "q-references-7", "query": "evidence citation typed id zqx71", "relevant": ["doc-references-7"], "track": "references"}
+{"id": "q-statistics-0", "query": "table row count exact approximate zqx72", "relevant": ["doc-statistics-0"], "track": "statistics"}
+{"id": "q-statistics-1", "query": "extension available version zqx73", "relevant": ["doc-statistics-1"], "track": "statistics"}
+{"id": "q-statistics-2", "query": "catalog estimate vs exact count zqx74", "relevant": ["doc-statistics-2"], "track": "statistics"}
+{"id": "q-statistics-3", "query": "statistics target column zqx75", "relevant": ["doc-statistics-3"], "track": "statistics"}
+{"id": "q-statistics-4", "query": "autovacuum bloat table zqx76", "relevant": ["doc-statistics-4"], "track": "statistics"}
+{"id": "q-statistics-5", "query": "index scan sequential scan plan zqx77", "relevant": ["doc-statistics-5"], "track": "statistics"}
+{"id": "q-statistics-6", "query": "query plan regression compare zqx78", "relevant": ["doc-statistics-6"], "track": "statistics"}
+{"id": "q-statistics-7", "query": "settings fingerprint comparable zqx79", "relevant": ["doc-statistics-7"], "track": "statistics"}
