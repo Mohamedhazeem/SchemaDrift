@@ -135,7 +135,7 @@
 - [X] T048 [US4] Implement object/dependency graph (bounded, adjacency list) in `packages/python/src/schemadrift_core/analysis/rules/graph.py`
 - [X] T049 [US4] Implement expand-contract proposal generator in `packages/python/src/schemadrift_core/analysis/proposal.py`
 - [X] T050 [US4] Implement evidence verifier (rejects unknown IDs, preserves conflict) in `packages/python/src/schemadrift_core/analysis/evidence/verifier.py`
-- [ ] T051 [US4] Add 60 golden migration fixtures + expected findings in `evals/golden/migrations/`
+- [X] T051 [US4] Add 60 golden migration fixtures + expected findings — delivered as 62 cases in `evals/scenarios/scenarios.jsonl` (non-Tier-0 path consumed by the scenario harness) per ADR-0007; the Tier-0 `evals/golden/migrations/` migration remains a future separately-approved change
 
 **Checkpoint**: US1 + US2 + US4 functional.
 
@@ -163,10 +163,10 @@
 
 **Independent Test**: Search snapshot for identifier; each hit has commit/path/line/match type, or explicit "no reference found".
 
-- [X] T057 [P] [US3] Contract test for `search_repository_symbols` in `tests/contract/test_repo_search.py`
-- [X] T058 [P] [US3] Integration test for safe ZIP import (traversal/symlink/bomb) in `tests/integration/test_archive.py`
+- [X] T057 [P] [US3] Contract test for `search_repository_symbols` in `tests/contract/test_mcp_search.py`
+- [X] T058 [P] [US3] Integration test for safe ZIP import (traversal/symlink/bomb) in `tests/integration/test_repository_import.py`
 - [X] T059 [P] [US3] Create `RepositorySnapshot`/`RepositoryFile`/`RepositorySymbol` entities in `packages/python/src/schemadrift_core/domain/repository.py`
-- [ ] T060 [US3] Implement GitHub App read-only snapshot + safe ZIP import in `apps/api/src/schemadrift/infrastructure/repository_source.py`
+- [ ] T060 [US3] Implement GitHub App read-only snapshot + safe ZIP import in `apps/mcp/src/schemadrift_mcp/tools/repository_source.py` (safe-ZIP half done; GitHub read half behind ADR-0006)
 - [X] T061 [US3] Implement symbol index (composite hash keys) in `apps/mcp/src/schemadrift_mcp/tools/repository.py`
 - [X] T062 [US3] Implement runbook FTS/BM25 retriever in `apps/mcp/src/schemadrift_mcp/tools/runbooks.py`
 - [X] T063 [US3] Add redaction + content hashing for snippets in `packages/python/src/schemadrift_core/analysis/evidence/redaction.py`
@@ -200,10 +200,10 @@
 **Independent Test**: Drive to interrupt → no write until approved, unexpired, step-up, hash-matching.
 
 - [X] T071 [P] [US6] Contract test for `POST /approvals/{id}/decision` in `tests/contract/test_approvals.py`
-- [X] T072 [P] [US6] Security test for bypass/expiry/payload-change/duplicate in `tests/security/test_approvals.py`
+- [X] T072 [P] [US6] Security test for bypass/expiry/payload-change/duplicate in `tests/integration/test_pr_flow.py`
 - [X] T073 [P] [US6] Create `Approval` entity + state machine in `packages/python/src/schemadrift_core/domain/approval.py`
-- [X] T074 [US6] Implement `decide_approval`/`claim`/`finish` usage in `apps/api/src/schemadrift/security/approvals.py`
-- [ ] T075 [US6] Implement GitHub draft publisher (idempotency key) in `apps/api/src/schemadrift/infrastructure/github.py`
+- [X] T074 [US6] Implement `decide`/`claim`/`finish` usage in `apps/api/src/schemadrift/agent/approvals.py`
+- [ ] T075 [US6] Implement GitHub draft publisher (idempotency key) in `apps/api/src/schemadrift/infrastructure/github.py` (fake done; real HTTP behind ADR-0006)
 - [X] T076 [US6] Integrate the notifier (T097) into the Tier-3 approval resume flow in `apps/api/src/schemadrift/agent/graph.py`
 
 **Checkpoint**: All stories functional.
