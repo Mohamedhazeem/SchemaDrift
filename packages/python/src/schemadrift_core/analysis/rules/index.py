@@ -25,7 +25,12 @@ def evaluate_create_index_concurrently(ctx: RuleContext) -> tuple[Finding, ...]:
                 title="Concurrent index build cannot run in a transaction block",
                 status=FindingStatus.CONFIRMED,
                 confidence=Confidence.HIGH,
-                summary="CREATE INDEX CONCURRENTLY cannot run inside a transaction block.",
+                summary=(
+                    "CREATE INDEX CONCURRENTLY cannot run inside a transaction block. It holds "
+                    "SHARE_UPDATE_EXCLUSIVE, which still blocks other concurrent index builds and "
+                    "DDL on the table, and it is not free of cost: it performs a full index build "
+                    "and can take a long time on large tables, so throttle and monitor it."
+                ),
                 recommendation={
                     "concurrently": True,
                     "lock": {
@@ -34,6 +39,12 @@ def evaluate_create_index_concurrently(ctx: RuleContext) -> tuple[Finding, ...]:
                         "blocks": list(assessment.blocks),
                         "reason_code": assessment.reason_code,
                     },
+                    "caveats": [
+                        "not_free_of_locks",
+                        "not_free_of_cost",
+                        "blocks_other_concurrent_index_builds_and_ddl",
+                        "throttle_and_monitor",
+                    ],
                 },
                 reversibility=Reversibility.REVERSIBLE,
                 unresolved=(),

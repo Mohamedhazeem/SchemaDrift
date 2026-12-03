@@ -9,7 +9,8 @@ from uuid import UUID, uuid5
 from schemadrift_core.analysis.parser.spans import ParsedStatement, SourceSpan
 from schemadrift_core.analysis.rules.engine import RuleContext
 from schemadrift_core.analysis.rules.graph import MAX_NODES
-from schemadrift_core.domain.evidence import Evidence
+from schemadrift_core.analysis.rules.lock_matrix import assess_lock
+from schemadrift_core.domain.evidence import Evidence, EvidenceType
 from schemadrift_core.domain.finding import (
     Confidence,
     Finding,
@@ -86,6 +87,65 @@ def _span_dict(span: SourceSpan) -> dict[str, int]:
     return {"start": span.start, "end": span.end, "line": span.line, "column": span.column}
 
 
+_LOCK_KIND_BY_KIND = {
+    "ADD CONSTRAINT": "ADD FK",
+    "RENAME": "RENAME",
+}
+
+
+def _lock_recommendation(ctx: RuleContext, kind: str) -> dict[str, Any]:
+    assessment = assess_lock(_LOCK_KIND_BY_KIND.get(kind, kind), target_major=ctx.target_major)
+    return {
+        "lock": {
+            "mode": assessment.mode.value if assessment.mode else None,
+            "impact": assessment.impact.value,
+            "blocks": list(assessment.blocks),
+            "reason_code": assessment.reason_code,
+            "versioned": assessment.versioned,
+        }
+    }
+
+
+def _compatibility(ctx: RuleContext, kind: str) -> dict[str, Any]:
+    supported = kind in _MODELED_KINDS
+    return {
+        "target_major": ctx.target_major,
+        "status": "supported" if supported else "unknown",
+    }
+
+
+def _resolve_reference(ctx: RuleContext, identifier: str) -> tuple[bool, bool]:
+    """Resolve an identifier against catalog evidence.
+
+    Returns ``(resolved, ambiguous)``. With no catalog evidence the reference is
+    left unresolved (not ambiguous). Multiple catalog matches are ambiguous and
+    MUST remain unresolved.
+    """
+    if not identifier:
+        return False, False
+    catalogs = [
+        evidence
+        for evidence in ctx.evidence.values()
+        if evidence.evidence_type is EvidenceType.CATALOG
+    ]
+    if not catalogs:
+        return False, False
+    matches = 0
+    for evidence in catalogs:
+        for name in _strings(evidence.structured_value):
+            if (
+                identifier == name
+                or identifier.endswith(f".{name}")
+                or name.endswith(f".{identifier}")
+            ):
+                matches += 1
+    if matches == 0:
+        return False, False
+    if matches > 1:
+        return False, True
+    return True, False
+
+
 def _strings(value: object) -> list[str]:
     if isinstance(value, str):
         return [value]
@@ -142,6 +202,8 @@ def _build(
     unresolved: tuple[str, ...],
 ) -> Finding:
     tenant_id, analysis_id, created_at = _identity(ctx)
+    merged: dict[str, Any] = dict(recommendation)
+    merged.setdefault("compatibility", _compatibility(ctx, statement.kind))
     return Finding(
         tenant_id=tenant_id,
         id=_make_id(rule_id, statement),
@@ -155,7 +217,7 @@ def _build(
         summary=summary,
         affected_objects=_affected(statement),
         source_span=_span_dict(statement.span),
-        recommendation=dict(recommendation),
+        recommendation=merged,
         reversibility=reversibility,
         unresolved_assumptions=unresolved,
         created_at=created_at,
@@ -178,6 +240,16 @@ def _drop_findings(ctx: RuleContext, *, kind: str, rule_id: str, title: str) -> 
             continue
         identifier = statement.identifiers[0] if statement.identifiers else ""
         status, confidence = _destructive_status(ctx, identifier, referenced)
+        _, ambiguous = _resolve_reference(ctx, identifier)
+        if ambiguous:
+            status, confidence = FindingStatus.UNKNOWN, Confidence.UNKNOWN
+        unresolved: tuple[str, ...]
+        if ambiguous:
+            unresolved = ("ambiguous reference",)
+        elif status is FindingStatus.CONFIRMED:
+            unresolved = ("no live writer observed",)
+        else:
+            unresolved = ("missing supporting evidence",)
         findings.append(
             _build(
                 ctx,
@@ -187,13 +259,13 @@ def _drop_findings(ctx: RuleContext, *, kind: str, rule_id: str, title: str) -> 
                 status=status,
                 confidence=confidence,
                 summary=f"Dropping {identifier} is destructive and needs backup/restore.",
-                recommendation={**_EXPAND_CONTRACT, "reversibility": "backup_restore"},
+                recommendation={
+                    **_EXPAND_CONTRACT,
+                    "reversibility": "backup_restore",
+                    **_lock_recommendation(ctx, kind),
+                },
                 reversibility=Reversibility.BACKUP_RESTORE_REQUIRED,
-                unresolved=(
-                    "no live writer observed"
-                    if status is FindingStatus.CONFIRMED
-                    else "missing supporting evidence",
-                ),
+                unresolved=unresolved,
             )
         )
     return tuple(findings)
@@ -223,7 +295,7 @@ def _gated_findings(
                 status=FindingStatus.CONFIRMED if supported else FindingStatus.UNKNOWN,
                 confidence=Confidence.HIGH if supported else Confidence.UNKNOWN,
                 summary=summary.format(identifier=identifier),
-                recommendation=_EXPAND_CONTRACT,
+                recommendation={**_EXPAND_CONTRACT, **_lock_recommendation(ctx, kind)},
                 reversibility=reversibility,
                 unresolved=("missing supporting evidence",) if not supported else (),
             )

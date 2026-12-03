@@ -152,6 +152,11 @@ def test_create_index_concurrently_has_transaction_block_caveat() -> None:
     recommendation = finding.recommendation
     assert recommendation["lock"]["blocks"] == ["transaction_block"]
     assert recommendation["concurrently"] is True
+    caveats = recommendation["caveats"]
+    assert "not_free_of_locks" in caveats
+    assert "not_free_of_cost" in caveats
+    assert "blocks_other_concurrent_index_builds_and_ddl" in caveats
+    assert "not free of cost" in finding.summary
 
 
 def test_sc002_destructive_without_evidence_is_unknown_not_safe() -> None:
@@ -173,3 +178,63 @@ def test_to_contract_finding_validates_against_schema() -> None:
     assert payload["rule_id"] == rules.RULE_DROP_COLUMN_REFERENCED
     assert payload["evidence_ids"] == []
     _validate(payload, _load_schema())
+
+
+def _catalog(names: tuple[str, ...], *, evidence_id: UUID | None = None) -> Evidence:
+    return Evidence(
+        tenant_id=_TENANT,
+        id=evidence_id or uuid4(),
+        analysis_id=_ANALYSIS,
+        evidence_type=EvidenceType.CATALOG,
+        source_ref={"kind": "database"},
+        observed_at=_CREATED_AT,
+        source_version="18.7",
+        content_hash=b"hash",
+        redacted_excerpt=None,
+        structured_value={"tables": list(names)},
+        validity=EvidenceValidity.VALID,
+        created_at=_CREATED_AT,
+    )
+
+
+def test_findings_carry_lock_recommendation() -> None:
+    ctx, _ = _drop_column_referenced()
+    finding = next(f for f in _engine().run(ctx) if f.rule_id == rules.RULE_DROP_COLUMN_REFERENCED)
+
+    lock = finding.recommendation["lock"]
+    assert lock["mode"] == "access_exclusive"
+    assert lock["impact"] == "blocks_all"
+    assert lock["reason_code"] == "MATRIX_VERIFIED"
+
+
+def test_findings_carry_compatibility_dimension() -> None:
+    ctx, _ = _drop_column_referenced()
+    finding = next(f for f in _engine().run(ctx) if f.rule_id == rules.RULE_DROP_COLUMN_REFERENCED)
+
+    compatibility = finding.recommendation["compatibility"]
+    assert compatibility["target_major"] == 18
+    assert compatibility["status"] == "supported"
+
+
+def test_ambiguous_reference_stays_unknown() -> None:
+    drop = _statement("DROP COLUMN", ("email",), ("users",), 0, 20)
+    catalog = _catalog(("users.email", "orders.email"))
+    ctx = _context((drop,), {catalog.id: catalog})
+
+    finding = next(f for f in _engine().run(ctx) if f.rule_id == rules.RULE_DROP_COLUMN_REFERENCED)
+
+    assert finding.status is FindingStatus.UNKNOWN
+    assert "ambiguous reference" in finding.unresolved_assumptions
+
+
+def test_resolved_reference_against_catalog_is_confirmed() -> None:
+    drop = _statement("DROP COLUMN", ("users.email",), ("users",), 0, 20)
+    referrer = _statement("CREATE INDEX", ("idx_email", "users"), ("users.email",), 21, 60)
+    catalog = _catalog(("users.email",))
+    repo = _evidence("users.email")
+    ctx = _context((drop, referrer), {catalog.id: catalog, repo.id: repo})
+
+    finding = next(f for f in _engine().run(ctx) if f.rule_id == rules.RULE_DROP_COLUMN_REFERENCED)
+
+    assert finding.status is FindingStatus.CONFIRMED
+    assert "ambiguous reference" not in finding.unresolved_assumptions
