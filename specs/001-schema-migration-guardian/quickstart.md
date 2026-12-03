@@ -9,9 +9,9 @@ operator walkthrough is in `docs/usage.md`; deployment is in `docs/deploy.md`.
 ## Prerequisites
 
 - Python 3.13.17 + `uv`, Node.js 24 LTS + npm, Docker with Compose.
-- Local PostgreSQL 18.7 via `./scripts/dev-db.sh start` (always-on container on :5433;
-  `stop` to halt, `reset` to wipe) or any `DATABASE_URL` (for example a cloud instance);
-  a seeded demo tenant and a synthetic fixture repository snapshot.
+- Local PostgreSQL 18.7 via `./scripts/dev-db.sh start` (on-demand container on :5433;
+  it never starts on its own — `stop` to halt, `reset` to wipe) or any `DATABASE_URL`
+  (for example a cloud instance); a seeded demo tenant and a synthetic fixture repository snapshot.
 - The smoke path needs **no** external target database, **no** model provider key,
   **no** GitHub App, and **no** sandbox. It runs entirely against local fixtures.
 

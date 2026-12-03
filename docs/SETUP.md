@@ -177,7 +177,7 @@ After Slice 0 creates the actual lockfiles and Compose file, the expected comman
 ```bash
 # Backend
 uv sync --all-groups
-./scripts/dev-db.sh start   # always-on local PostgreSQL 18.7 on :5433 (restart: unless-stopped)
+./scripts/dev-db.sh start   # on-demand local PostgreSQL 18.7 on :5433 (no auto-start)
 DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
 PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
 

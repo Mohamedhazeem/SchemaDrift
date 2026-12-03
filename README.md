@@ -44,8 +44,8 @@ only needed for the local PostgreSQL container).
 # Backend toolchain (creates .venv from pyproject.toml / uv.lock)
 uv sync --all-groups
 
-# Local PostgreSQL 18.7 (always-on container: restart unless-stopped; named volume
-# persists data; app roles bootstrap on first start)
+# Local PostgreSQL 18.7 (on-demand container: starts only when you run this;
+# named volume persists data; app roles bootstrap on first start)
 ./scripts/dev-db.sh start
 
 # Apply schema (first run, or after db/migrations changes)
@@ -61,7 +61,9 @@ npm run dev
 ```
 
 The local database helper (`scripts/dev-db.sh`) manages a dedicated container,
-`schemadrift-local-db`:
+`schemadrift-local-db`. It is strictly on-demand: it does **not** start at boot, does
+not restart by itself, and is never started by any tool other than this script or an
+explicit `docker compose up`. Start it when you work, stop it when you are done.
 
 - `./scripts/dev-db.sh start` — start and wait for healthy; prints `DATABASE_URL`
   (default `postgresql://postgres:localdev@localhost:5433/schemadrift`; override with
@@ -71,11 +73,9 @@ The local database helper (`scripts/dev-db.sh`) manages a dedicated container,
   empty database (re-run `alembic upgrade head` to re-apply migrations).
 - `./scripts/dev-db.sh status` / `logs` / `url` — inspect and print the connection URL.
 
-The container uses `restart: unless-stopped`, so Docker brings it back after a host
-reboot as long as the Docker daemon itself starts at boot. Port 5433 is the default
-because 5432 is commonly occupied by a system PostgreSQL. For a cloud database, set
-`DATABASE_URL` to the cloud DSN and skip the helper entirely; nothing in the app
-requires the local container.
+Port 5433 is the default because 5432 is commonly occupied by a system PostgreSQL.
+For a cloud database, set `DATABASE_URL` to the cloud DSN and skip the helper
+entirely; nothing in the app requires the local container.
 
 Health endpoints: `GET http://localhost:8000/health/live` and
 `GET http://localhost:8000/health/ready` (readiness only reports whether a local

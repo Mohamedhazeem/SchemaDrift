@@ -1,9 +1,11 @@
 # Standalone local development database for SchemaDrift.
-# Always-on helper: a persistent PostgreSQL 18.7 instance on your machine.
+# On-demand helper: a persistent PostgreSQL 18.7 instance that runs ONLY while
+# you are working — it never starts at boot and never restarts on its own.
 # Not tied to any checkout state; safe to start before running uv sync.
 #
 # Usage (via scripts/dev-db.sh, or directly):
-#   docker compose -f infra/local-db/docker-compose.yml up -d
+#   docker compose -f infra/local-db/docker-compose.yml up -d   # start
+#   docker compose -f infra/local-db/docker-compose.yml down    # stop (data kept)
 #
 # Override the host port with LOCAL_DB_PORT (default 5433, because 5432 is
 # commonly taken by a system PostgreSQL). Credentials are local-only dev
@@ -14,7 +16,7 @@ services:
   db:
     image: postgres:18.7
     container_name: schemadrift-local-db
-    restart: unless-stopped
+    restart: "no"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-localdev}

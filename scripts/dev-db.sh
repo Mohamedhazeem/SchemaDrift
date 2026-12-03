@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Local development database helper for SchemaDrift.
 #
-# The database is Docker-managed and restart-on-boot (restart: unless-stopped),
-# so it survives reboots without any project setup. Data persists in a named
-# volume until you explicitly wipe it with `reset`.
+# The database runs ONLY when you explicitly start it (restart policy: no).
+# It does not auto-start at boot, does not restart on its own, and is never
+# started by other tools — run `start` when you need it, `stop` when you are
+# done. Data persists in a named volume until you explicitly wipe it with
+# `reset`.
 #
 # Subcommands:
 #   start   start the database and wait until healthy (idempotent)
