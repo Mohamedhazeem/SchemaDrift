@@ -237,12 +237,10 @@ Every run outputs `evals/reports/<commit-sha>-<dataset-version>.json` with:
 ```bash
 # Fast deterministic smoke suite
 PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.retrieval --dataset evals/retrieval --fail-on-threshold
 
-# Retrieval golden set
-uv run python -m schemadrift_eval.retrieval --dataset evals/golden/retrieval_queries.jsonl --top-k 5
-
-# Scenario + recovery suite (model calls mocked by default)
-uv run python -m schemadrift_eval.scenarios --dataset evals/scenarios --provider mock
+# Scenario suite (deterministic rule engine; no model calls)
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.scenarios --dataset evals/scenarios/scenarios.jsonl --fail-on-threshold
 
 # Security suite
 uv run pytest -q tests/security

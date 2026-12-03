@@ -65,6 +65,8 @@ cd ../..
 
 # Deterministic smoke evaluation (no paid model calls)
 PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.retrieval --dataset evals/retrieval --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.scenarios --dataset evals/scenarios/scenarios.jsonl --fail-on-threshold
 
 # Full offline security / dependency checks
 uv run bandit -q -r apps/api/src apps/mcp/src packages/python/src

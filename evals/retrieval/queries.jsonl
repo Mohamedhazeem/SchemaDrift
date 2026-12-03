@@ -1,0 +1,10 @@
+{"id": "q-drop-safety", "query": "how to safely drop a column still referenced by the ORM and queries", "relevant": ["doc-drop-column-refs"]}
+{"id": "q-lock-timeout", "query": "bound lock waits before running alter table", "relevant": ["doc-lock-timeout"]}
+{"id": "q-concurrent-index", "query": "build index without blocking writes concurrently", "relevant": ["doc-create-index-concurrently"]}
+{"id": "q-fk-validate", "query": "add foreign key without validating existing rows lock not valid", "relevant": ["doc-fk-validation"]}
+{"id": "q-not-null", "query": "set column not null full table scan lock", "relevant": ["doc-set-not-null"]}
+{"id": "q-backup", "query": "irreversible migration backup before drop table restore", "relevant": ["doc-backup-restore"]}
+{"id": "q-telemetry", "query": "missing query statistics telemetry unknown evidence unused table", "relevant": ["doc-telemetry-gap"]}
+{"id": "q-sandbox", "query": "validate candidate migration in sandbox plain explain", "relevant": ["doc-sandbox-validate"]}
+{"id": "q-retention", "query": "audit data retained 90 days purge job", "relevant": ["doc-retention"]}
+{"id": "q-expand-contract", "query": "expand contract pattern backfill dual write expand contract", "relevant": ["doc-expand-contract"]}
