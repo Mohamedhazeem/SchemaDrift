@@ -14,3 +14,8 @@ coverage/
 *.tsbuildinfo
 *.log
 .DS_Store
+
+# playwright
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/

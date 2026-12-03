@@ -179,12 +179,15 @@ After Slice 0 creates the actual lockfiles and Compose file, the expected comman
 uv sync --all-groups
 ./scripts/dev-db.sh start   # on-demand local PostgreSQL 18.7 on :5433 (no auto-start)
 DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
-PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
+uv run python scripts/dev_auth_keys.py   # writes .env + apps/web/.env.local (git-ignored)
+set -a && . ./.env && set +a
+uv run python scripts/dev_seed.py        # demo tenant/profile + sample analysis
+./scripts/dev-api.sh                     # serves on 127.0.0.1:8000
 
 # Frontend (another terminal)
 cd apps/web
 npm ci
-npm run dev
+npm run dev    # http://localhost:3000; sign in with DEV_LOGIN_EMAIL/PASSWORD from .env.local
 ```
 
 `scripts/dev-db.sh` (`start|stop|reset|status|url|logs`) manages a dedicated container,

@@ -138,3 +138,24 @@ proves zero production-write reachability and zero cross-tenant disclosure.
 - No arbitrary SQL endpoint and no `EXPLAIN ANALYZE`; production inspection is plain
   `EXPLAIN (FORMAT JSON)` only.
 - No secrets, DSNs, tokens, or unredacted sensitive SQL in manifests, logs, or traces.
+## 6. Authentication modes
+
+The API refuses every authenticated route unless the auth mode is configured; a
+misconfigured deployment returns `503 auth_not_configured`, never open access.
+
+| `SCHEMADRIFT_AUTH_MODE` | Behavior |
+|---|---|
+| `oidc` (default) | RS256/ES256 via JWKS (`OIDC_ISSUER`/`OIDC_AUDIENCE`/`OIDC_JWKS_URI`). Production mode. |
+| `dev` | RS256 tokens minted by the web BFF dev issuer (local development only; keys from `scripts/dev_auth_keys.py`). |
+| `disabled` | No middleware; tests only. Never serve traffic with this. |
+
+Operators bring their own OIDC tenant (Auth0, Entra ID, Keycloak, …). The API validates
+issuer, audience, signature, expiry, and a per-request single-use `jti` (replayed
+tokens are rejected). Tenant membership is re-resolved on every request against
+`app.resolve_active_membership`; the tenant header from the client is never trusted
+without it. Session cookies (`sd_session`) are `httpOnly`, `SameSite=Lax`, `Secure`
+outside development.
+
+The replay cache is per-process. For multi-replica API deployments, front the API with
+an IdP that enforces single-use tokens or introduce a shared replay store before scaling
+horizontally (tracked in `docs/adr/0008-bff-auth-and-replay-defense.md`).

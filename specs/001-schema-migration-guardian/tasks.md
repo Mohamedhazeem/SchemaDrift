@@ -297,3 +297,14 @@ Task: "Create AnalysisRun + AnalysisArtifact entities in packages/python/src/sch
 - Commit after each task or logical group; run `AGENTS.md` gates.
 - T085 is a release blocker (spec↔security.md retention conflict).
 - Do not add production write tools, arbitrary SQL, or `EXPLAIN ANALYZE` in any task.
+## Phase 11: Full-stack wiring and web redesign (2026-12-03)
+
+- [X] W01 [Web] Rebuild web shell: Tailwind v4 design system (ops-console theme), app shell (sidebar/top bar, responsive), landing, login, analyses list/new/detail pages with full loading/empty/error states
+- [X] W02 [Web] BFF auth: session cookie login/logout/session routes; RS256 token minting per request; `/analyses` proxy with tenant header injection; `proxy.ts` auth gate; `/api/health` passthrough
+- [X] W03 [API] Auth modes (`oidc`/`dev`/`disabled`) with fail-closed misconfiguration handling; RS256 dev verifier; jti replay cache replaces unusable nonce registration; WWW-Authenticate on 401
+- [X] W04 [API] Postgres persistence (repository + request-scoped UoW, tenant GUC) behind ports; `GET /analyses` list endpoint (limit/offset, tenant-scoped); contract + persistence + auth integration tests
+- [X] W05 [Dev] `scripts/dev_auth_keys.py`, `scripts/dev_seed.py`, `scripts/dev-api.sh`, `scripts/e2e.sh`; on-demand local DB helper (`scripts/dev-db.sh`) restored to manual start/stop
+- [X] W06 [Web] Playwright e2e (login → submit → report), 3/3 passing; web lint/typecheck/vitest/build green
+- [X] W07 [Docs] ADR-0008 (BFF + replay defense + Postgres system of record), UI guidelines, README/SETUP/env example/quickstart refreshed; e2e script documented
+- [ ] W08 [Tier-0, needs sign-off] Update `docs/security.md` and `docs/architecture.md` to describe BFF + jti replay defense (supersedes nonce design) per ADR-0008; requires explicit human approval per AGENTS.md
+- [ ] W09 [Follow-up] Persist findings/evidence rows (currently report is regenerated from coverage); replace per-node jti cache with shared store for multi-replica deployments

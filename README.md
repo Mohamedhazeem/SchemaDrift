@@ -19,9 +19,9 @@ benchmark; treat them as evidence the deterministic core works, not as latency c
 
 | Gate / metric | Result |
 |---|---|
-| Python gates (ruff, ruff format, mypy, bandit) | clean (mypy: 83–88 files, strict) |
-| pytest | 969 passed, 2 skipped (live-DB) |
-| Frontend | lint, typecheck, 16 vitest tests, `next build` clean |
+| Python gates (ruff, ruff format, mypy, bandit) | clean (mypy: 97 files, strict) |
+| pytest | 982 passed, 3 skipped (live-DB) |
+| Frontend | lint, typecheck, 4 vitest tests, `next build` clean, Playwright e2e 3/3 |
 | Offline eval harness (`schemadrift_eval.smoke`) | 14/14 fixtures pass |
 | Offline scenario eval (`schemadrift_eval.scenarios`) | 62/62 fixtures pass |
 | Offline retrieval eval (`schemadrift_eval.retrieval`) | recall@5 = 1.000 on 10 synthetic queries |
@@ -46,20 +46,38 @@ only needed for the local PostgreSQL container).
 # Backend toolchain (creates .venv from pyproject.toml / uv.lock)
 uv sync --all-groups
 
-# Local PostgreSQL 18.7 (on-demand container: starts only when you run this;
-# named volume persists data; app roles bootstrap on first start)
+# Local PostgreSQL 18.7 (on-demand container: starts only when you run it)
 ./scripts/dev-db.sh start
 
 # Apply schema (first run, or after db/migrations changes)
 DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
 
-# API (background)
-PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
+# Generate local dev auth keys (.env and apps/web/.env.local; git-ignored)
+uv run python scripts/dev_auth_keys.py
 
-# Frontend (separate terminal)
-cd apps/web
-npm ci
-npm run dev
+# Seed the demo tenant/project/profile + one completed sample analysis
+set -a && . ./.env && set +a
+uv run python scripts/dev_seed.py
+
+# API (http://127.0.0.1:8000)
+./scripts/dev-api.sh
+
+# Frontend (separate terminal) — http://localhost:3000
+cd apps/web && npm ci && npm run dev
+```
+
+Open http://localhost:3000 and sign in with the credentials printed by
+`scripts/dev_auth_keys.py` (defaults: `dev@schemadrift.local`). The landing page links to
+the console; `/analyses` lists seeded and submitted analyses, `/analyses/new` submits a
+migration (`.sql`, up to 1 MiB), and the detail page streams findings, evidence, and
+limitations. The browser only ever talks to the Next.js app; BFF route handlers attach a
+short-lived (2-minute, single-use `jti`) RS256 token when proxying to the API, which
+verifies it (and your membership, via `app.resolve_active_membership`) on every request.
+
+Run the whole loop headlessly (DB → migrate → seed → API → production build → Playwright):
+
+```bash
+./scripts/e2e.sh
 ```
 
 The local database helper (`scripts/dev-db.sh`) manages a dedicated container,
