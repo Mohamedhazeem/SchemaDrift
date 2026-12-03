@@ -177,7 +177,8 @@ After Slice 0 creates the actual lockfiles and Compose file, the expected comman
 ```bash
 # Backend
 uv sync --all-groups
-docker compose up -d postgres
+./scripts/dev-db.sh start   # always-on local PostgreSQL 18.7 on :5433 (restart: unless-stopped)
+DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
 PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
 
 # Frontend (another terminal)
@@ -185,6 +186,13 @@ cd apps/web
 npm ci
 npm run dev
 ```
+
+`scripts/dev-db.sh` (`start|stop|reset|status|url|logs`) manages a dedicated container,
+`schemadrift-local-db`, with a persistent named volume. `stop` keeps the data;
+`reset` stops the container and deletes the volume (fresh database on next `start`).
+The default port is 5433 because 5432 is commonly occupied by a system PostgreSQL;
+override with `LOCAL_DB_PORT`. To use a cloud database instead, set `DATABASE_URL`
+and skip the helper entirely.
 
 These commands are target commands; the coding agent must align the final module path and Compose service name with the scaffold it generated. Do not run a guessed command if the generated files differ.
 

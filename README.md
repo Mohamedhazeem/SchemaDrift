@@ -44,8 +44,12 @@ only needed for the local PostgreSQL container).
 # Backend toolchain (creates .venv from pyproject.toml / uv.lock)
 uv sync --all-groups
 
-# Local PostgreSQL 18.7 (named volume + healthcheck + app roles bootstrap)
-docker compose -f infra/compose/docker-compose.yml up -d postgres
+# Local PostgreSQL 18.7 (always-on container: restart unless-stopped; named volume
+# persists data; app roles bootstrap on first start)
+./scripts/dev-db.sh start
+
+# Apply schema (first run, or after db/migrations changes)
+DATABASE_URL=$(./scripts/dev-db.sh url) uv run alembic upgrade head
 
 # API (background)
 PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
@@ -55,6 +59,23 @@ cd apps/web
 npm ci
 npm run dev
 ```
+
+The local database helper (`scripts/dev-db.sh`) manages a dedicated container,
+`schemadrift-local-db`:
+
+- `./scripts/dev-db.sh start` — start and wait for healthy; prints `DATABASE_URL`
+  (default `postgresql://postgres:localdev@localhost:5433/schemadrift`; override with
+  `LOCAL_DB_PORT` / `LOCAL_DB_PASSWORD`).
+- `./scripts/dev-db.sh stop` — stop the container; the data volume is kept.
+- `./scripts/dev-db.sh reset` — stop **and wipe** all data; the next `start` gives an
+  empty database (re-run `alembic upgrade head` to re-apply migrations).
+- `./scripts/dev-db.sh status` / `logs` / `url` — inspect and print the connection URL.
+
+The container uses `restart: unless-stopped`, so Docker brings it back after a host
+reboot as long as the Docker daemon itself starts at boot. Port 5433 is the default
+because 5432 is commonly occupied by a system PostgreSQL. For a cloud database, set
+`DATABASE_URL` to the cloud DSN and skip the helper entirely; nothing in the app
+requires the local container.
 
 Health endpoints: `GET http://localhost:8000/health/live` and
 `GET http://localhost:8000/health/ready` (readiness only reports whether a local
