@@ -104,7 +104,10 @@ def _build_app(
     app.dependency_overrides[deps.get_uow] = lambda: uow
     app.dependency_overrides[deps.get_parser] = lambda: deps.DefaultParser()
     app.dependency_overrides[deps.get_reference_directory] = lambda: deps.ReferenceDirectory(
-        profile_ids={PROFILE}, snapshot_ids={SNAPSHOT}
+        profile_ids={PROFILE},
+        snapshot_ids={SNAPSHOT},
+        profile_revisions={PROFILE: 3},
+        snapshot_commits={SNAPSHOT: "a" * 40},
     )
     return app
 
@@ -218,3 +221,33 @@ def test_analysis_run_type_is_domain_analysis_run() -> None:
     client, _, repo = _harness()
     analysis_id = UUID(_submit(client).json()["analysis_id"])
     assert isinstance(repo.get_by_tenant_and_id(TENANT_A, analysis_id), AnalysisRun)
+
+
+def test_created_run_binds_version_metadata() -> None:
+    client, _, repo = _harness()
+    analysis_id = UUID(_submit(client).json()["analysis_id"])
+
+    run = repo.get_by_tenant_and_id(TENANT_A, analysis_id)
+    assert run is not None
+    assert run.runbook_index_version == "1.0.0"
+    assert run.database_profile_revision == 3
+    assert run.source_commit == "a" * 40
+
+
+def test_unsupported_sql_is_reported_incomplete_not_safe() -> None:
+    client, _, _ = _harness()
+
+    created = _submit(client, data=b"SELECT 1;\n")
+    assert created.status_code == 200
+    analysis_id = created.json()["analysis_id"]
+
+    fetched = client.get(f"/analyses/{analysis_id}")
+    report = fetched.json()["report"]
+    assert report is not None
+    assert report["status"] == "partial"
+    rule_ids = {finding["rule_id"] for finding in report["findings"]}
+    assert "PARSE_UNSUPPORTED" in rule_ids
+    assert "NO_DESTRUCTIVE_CHANGE" not in rule_ids
+    incomplete = next(f for f in report["findings"] if f["rule_id"] == "PARSE_UNSUPPORTED")
+    assert incomplete["status"] == "unknown"
+    assert any("must not be treated as safe" in note for note in report["limitations"])

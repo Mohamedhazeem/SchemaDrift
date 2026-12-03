@@ -56,6 +56,7 @@ _TARGET_MAJOR = 18
 _POSTGRES_SERVER_VERSION = "18.7"
 _RULE_SET_VERSION = "1.0.0"
 _MODEL_CONFIG_VERSION = "1.0.0"
+_RUNBOOK_INDEX_VERSION = "1.0.0"
 _TERMINAL_REPORT_STATUSES = frozenset({AnalysisStatus.COMPLETE, AnalysisStatus.PARTIAL})
 _COLUMN_KINDS = frozenset(
     {"DROP COLUMN", "ADD COLUMN", "ALTER COLUMN TYPE", "SET NOT NULL", "DROP NOT NULL"}
@@ -113,6 +114,8 @@ def _coverage(outcome: Any, sha256_hex: str) -> dict[str, Any]:
     ]
     return {
         "target_major": _TARGET_MAJOR,
+        "status": outcome.status.value,
+        "diagnostics": dict(outcome.diagnostics),
         "statements": statements,
         "migration_sha256": sha256_hex,
     }
@@ -159,11 +162,53 @@ def _overall_risk(findings: tuple[Finding, ...]) -> str:
     return Severity.INFO.value
 
 
+def _incomplete_finding(
+    run: AnalysisRun, parse_status: str, diagnostics: dict[str, Any], index: int
+) -> Finding:
+    reason = str(diagnostics.get("reason") or parse_status)
+    span = diagnostics.get("span")
+    rule_id = "PARSE_UNSUPPORTED" if parse_status == "unsupported" else "ANALYSIS_INCOMPLETE"
+    title = (
+        "Unsupported or ambiguous SQL syntax"
+        if parse_status == "unsupported"
+        else "Analysis incomplete"
+    )
+    return Finding(
+        id=str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:finding")),
+        rule_id=rule_id,
+        title=title,
+        severity=Severity.HIGH,
+        confidence=Confidence.HIGH,
+        status=FindingStatus.UNKNOWN,
+        summary=(
+            f"Parser status {parse_status} ({reason}); the migration is not proven safe and "
+            "requires manual review."
+        ),
+        affected_objects=(),
+        source_span=dict(span) if isinstance(span, dict) else None,
+        evidence_ids=(str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:evidence")),),
+        recommendation={"action": "manual_review"},
+        reversibility=Reversibility.UNKNOWN,
+        unresolved_assumptions=(
+            "The parser could not fully classify the migration; absence of a destructive "
+            "finding is not evidence of safety.",
+        ),
+    )
+
+
 def _report_for(run: AnalysisRun) -> Report:
+    parse_status = str(run.coverage.get("status") or "complete")
+    diagnostics = dict(run.coverage.get("diagnostics") or {})
     statements = [item for item in (run.coverage.get("statements") or []) if item["kind"] in _RULES]
     findings: list[Finding] = []
     evidence: list[dict[str, Any]] = []
-    for index, statement in enumerate(statements):
+    incomplete = parse_status not in {"complete"}
+    if incomplete:
+        index = 0
+        findings.append(_incomplete_finding(run, parse_status, diagnostics, index))
+        evidence.append(_evidence(run, index))
+    for statement in statements:
+        index = len(findings)
         findings.append(_finding(run, statement, index))
         evidence.append(_evidence(run, index))
     if not findings:
@@ -187,8 +232,18 @@ def _report_for(run: AnalysisRun) -> Report:
         )
         evidence.append(_evidence(run, index))
     status = (
-        ReportStatus.COMPLETE if run.status is AnalysisStatus.COMPLETE else ReportStatus.PARTIAL
+        ReportStatus.COMPLETE
+        if not incomplete and run.status is AnalysisStatus.COMPLETE
+        else ReportStatus.PARTIAL
     )
+    limitations = (
+        "Static parse only; no live database, telemetry, or repository evidence was collected."
+    )
+    if incomplete:
+        limitations += (
+            f" Parser status {parse_status} ({diagnostics.get('reason', 'unknown')}); "
+            "results are incomplete and must not be treated as safe."
+        )
     return build_report(
         schema_version="1.0.0",
         analysis_id=str(run.id),
@@ -198,9 +253,7 @@ def _report_for(run: AnalysisRun) -> Report:
         findings=tuple(findings),
         evidence=tuple(evidence),
         coverage=dict(run.coverage),
-        limitations=(
-            "Static parse only; no live database, telemetry, or repository evidence was collected.",
-        ),
+        limitations=(limitations,),
         snapshot_ids={
             "repository_snapshot_id": str(run.repository_snapshot_id)
             if run.repository_snapshot_id
@@ -301,6 +354,9 @@ async def create_analysis(
         completed_at=None,
         error_code=None,
         coverage=_coverage(outcome, uploaded.sha256.hex()),
+        runbook_index_version=_RUNBOOK_INDEX_VERSION,
+        database_profile_revision=references.profile_revision(profile),
+        source_commit=references.snapshot_commit(snapshot),
     )
     ctx = TenantContext(tenant_id=auth.tenant_id, actor_id=auth.actor_id)
     with tenant_context(ctx):
