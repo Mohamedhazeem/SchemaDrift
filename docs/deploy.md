@@ -8,10 +8,11 @@ repository: the FastAPI API, the MCP tool server, and the sandbox runner. This g
 covers the local development Compose stack and the Kubernetes/Helm deployment. It does
 not add any production database credential, write path, or external destination.
 
-> **Path note:** the development Compose file in this repository is
-> `infra/compose/docker-compose.yml`. The Helm chart is planned at
-> `infra/deploy/helm/schemadrift` and is introduced by the deployment slice; it is not
-> yet present in the tree. Do not assume either path exists until the slice lands.
+> **Path note:** two Compose files exist in this repository. The base local database
+> is defined in `infra/compose/docker-compose.yml` (used by `quickstart.md`). A fuller
+> digest-pinned development stack (Postgres, API, MCP, sandbox with `network_mode: "none"`)
+> lives in `deploy/compose.dev.yaml`. The Helm chart is checked in at
+> `deploy/helm/schemadrift`.
 
 ## 1. Image and version pinning
 
@@ -41,20 +42,49 @@ The Compose file requires a local `POSTGRES_PASSWORD` from the ignored local env
 are development-only fixture credentials and must never be reused for any external
 environment. The local stack does not contact any external target database.
 
-## 3. Kubernetes with Helm (planned)
+For a fuller local stack mirroring deployment topology (PostgreSQL with pg_isready
+healthcheck, API, MCP server, and a network-isolated sandbox runner), use
+`deploy/compose.dev.yaml`:
 
-The Helm chart at `infra/deploy/helm/schemadrift` packages the API, MCP server, and
-sandbox runner as separate workloads. When the chart is present, the deployment flow is:
+```bash
+docker compose -f deploy/compose.dev.yaml up -d
+```
+
+All images in `deploy/compose.dev.yaml` are digest-pinned (the committed digests are
+`sha256:000...` placeholders that CI replaces with real digests), containers are
+read-only with all capabilities dropped, and the sandbox service uses
+`network_mode: "none"` so it has no egress. Note that `app` and `mcp` set
+`PGOPTIONS=-c default_transaction_read_only=on`, which forces read-only transactions
+for those services' own connections too; the API persists analysis runs and audit rows,
+so drop that setting from the app/MCP environment if local runs fail with read-only
+transaction errors. It is defense-in-depth intended for target-database connections,
+not for the application's own pool.
+
+## 3. Kubernetes with Helm
+
+The Helm chart at `deploy/helm/schemadrift` is checked in. It renders the API
+workload: digest-pinned image, non-root UID/GID 10001, read-only root filesystem,
+all capabilities dropped, `seccompProfile: RuntimeDefault`, no service-account token
+mounted, capped resources, optional HPA, and a Secret resolved via `existingSecret`
+(or an empty `create: true` skeleton to be filled by your sealed/external secret
+manager). The chart has no baked-in secret values and no floating tags. Replace the
+placeholder digest in `values.yaml` with the digest your CI publishes before deploying.
+
+Note: the chart currently deploys the API only. It does not deploy the MCP server,
+the sandbox runner, or any `NetworkPolicy`, so sandbox egress is not enforced at the
+Kubernetes layer; in the dev stack it is enforced by `network_mode: "none"` in
+`deploy/compose.dev.yaml`. Deploy network-policy/sandbox isolation separately before
+any production use.
 
 ```bash
 # Render first to inspect the manifests; do not apply blindly.
-helm template schemadrift infra/deploy/helm/schemadrift \
-  --values infra/deploy/helm/schemadrift/values.production.yaml | less
+helm template schemadrift deploy/helm/schemadrift \
+  --values deploy/helm/schemadrift/values.yaml | less
 
 # Apply to the target cluster/namespace.
-helm upgrade --install schemadrift infra/deploy/helm/schemadrift \
+helm upgrade --install schemadrift deploy/helm/schemadrift \
   --namespace schemadrift --create-namespace \
-  --values infra/deploy/helm/schemadrift/values.production.yaml
+  --values deploy/helm/schemadrift/values.yaml
 ```
 
 Deployment rules:
