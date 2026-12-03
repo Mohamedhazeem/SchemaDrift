@@ -199,12 +199,12 @@
 
 **Independent Test**: Drive to interrupt → no write until approved, unexpired, step-up, hash-matching.
 
-- [ ] T071 [P] [US6] Contract test for `POST /approvals/{id}/decision` in `tests/contract/test_approvals.py`
-- [ ] T072 [P] [US6] Security test for bypass/expiry/payload-change/duplicate in `tests/security/test_approvals.py`
-- [ ] T073 [P] [US6] Create `Approval` entity + state machine in `packages/python/src/schemadrift_core/domain/approval.py`
-- [ ] T074 [US6] Implement `decide_approval`/`claim`/`finish` usage in `apps/api/src/schemadrift/security/approvals.py`
+- [X] T071 [P] [US6] Contract test for `POST /approvals/{id}/decision` in `tests/contract/test_approvals.py`
+- [X] T072 [P] [US6] Security test for bypass/expiry/payload-change/duplicate in `tests/security/test_approvals.py`
+- [X] T073 [P] [US6] Create `Approval` entity + state machine in `packages/python/src/schemadrift_core/domain/approval.py`
+- [X] T074 [US6] Implement `decide_approval`/`claim`/`finish` usage in `apps/api/src/schemadrift/security/approvals.py`
 - [ ] T075 [US6] Implement GitHub draft publisher (idempotency key) in `apps/api/src/schemadrift/infrastructure/github.py`
-- [ ] T076 [US6] Integrate the notifier (T097) into the Tier-3 approval resume flow in `apps/api/src/schemadrift/agent/graph.py`
+- [X] T076 [US6] Integrate the notifier (T097) into the Tier-3 approval resume flow in `apps/api/src/schemadrift/agent/graph.py`
 
 **Checkpoint**: All stories functional.
 
