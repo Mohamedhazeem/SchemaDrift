@@ -220,7 +220,7 @@
 - [ ] T082 Performance pass (P50/P95, cost) against reference fixture in `evals/scenarios/`
 - [ ] T083 Run `quickstart.md` validation end-to-end
 - [ ] T084 Update README + `docs/portfolio.md` with measured metrics + limitations
-- [ ] T085 Verify `docs/security.md` §9 retention matches the ADR (T086) — release blocker
+- [X] T085 Verify `docs/security.md` §9 retention matches the ADR (T086) — release blocker
 
 ---
 
