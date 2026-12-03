@@ -19,7 +19,7 @@ operator walkthrough is in `docs/usage.md`; deployment is in `docs/deploy.md`.
 ```bash
 uv sync --all-groups
 docker compose -f infra/compose/docker-compose.yml up -d postgres
-uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src   # terminal 1
+PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload   # terminal 1
 cd apps/web && npm ci && npm run dev                                  # terminal 2
 ```
 

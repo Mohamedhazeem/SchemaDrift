@@ -35,7 +35,7 @@ a health check, and the app-role bootstrap from `db/roles/`.
 cp .env.example .env   # fill local-only values; .env is git-ignored
 docker compose -f infra/compose/docker-compose.yml up -d postgres
 uv sync --all-groups
-uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src
+PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
 ```
 
 The Compose file requires a local `POSTGRES_PASSWORD` from the ignored local env. These

@@ -178,7 +178,7 @@ After Slice 0 creates the actual lockfiles and Compose file, the expected comman
 # Backend
 uv sync --all-groups
 docker compose up -d postgres
-uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src
+PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
 
 # Frontend (another terminal)
 cd apps/web

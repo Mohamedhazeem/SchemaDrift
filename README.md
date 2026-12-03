@@ -4,11 +4,36 @@
 
 SchemaDrift is an agentic database reliability engineer that analyzes proposed PostgreSQL schema migrations, identifies breaking changes and operational risks, traces their impact across application code and database telemetry, and generates safer, testable migration plans for human approval.
 
-> **Status: scaffold only.** This repository currently contains the Phase 1 monorepo
-> scaffold (T001–T012). **No production database integration exists yet.** There is no
+> **Status: feature-complete through Phase 10 (Polish), pre-release.** The API, MCP
+> server, sandbox runner, analysis pipeline, approval workflow and evaluation harness are
+> implemented and tested. **No production database integration exists yet.** There is no
 > production DB connector, no write/DDL tool, no arbitrary SQL endpoint, and no
-> `EXPLAIN ANALYZE` path. The API, MCP server, and sandbox runner are minimal process
-> skeletons; business logic arrives in later phases.
+> `EXPLAIN ANALYZE` path. The GitHub App HTTP adapter ships fail-closed behind an
+> escalated approval gate; pinning real egress requires a recorded human decision.
+
+## Measured status (this workspace, 2026-12-03)
+
+Measured on the reference development machine (Linux, Python 3.13.17, PostgreSQL 18.7 via
+Docker). These are smoke-level measurements on synthetic fixtures, not a production
+benchmark; treat them as evidence the deterministic core works, not as latency claims.
+
+| Gate / metric | Result |
+|---|---|
+| Python gates (ruff, ruff format, mypy, bandit) | clean (mypy: 83–88 files, strict) |
+| pytest | 955 passed, 2 skipped (live-DB) |
+| Frontend | lint, typecheck, 16 vitest tests, `next build` clean |
+| Offline eval harness (`schemadrift_eval.smoke`) | 14/14 fixtures pass |
+| Offline scenario eval (`schemadrift_eval.scenarios`) | 14/14 fixtures pass |
+| Offline retrieval eval (`schemadrift_eval.retrieval`) | recall@5 = 1.000 on 10 synthetic queries |
+| Parser smoke latency (700 samples) | p50 0.04 ms, p95 0.12 ms |
+| Parse+rules pipeline smoke latency (700 samples) | p50 0.10 ms, p95 0.21 ms; model cost $0.00 (deterministic path, no model calls) |
+| Migrations | 0001–0010 apply cleanly on a fresh PostgreSQL 18.7 database; RLS enabled on 21 tables |
+| Security gates | gitleaks clean; `pip-audit`, `bandit`, `npm audit --omit=dev` clean; no production-write path detected |
+| Retention ADR | `docs/adr/0001-retention-approval-notification.md` reconciles 90-day retention with `docs/security.md` §9 |
+
+Not yet measured: hazard recall/precision on the 60-case golden benchmark (fixtures not
+yet created), end-to-end latency with a real model provider, sandbox sandbox-image
+behavior under adversarial load, and any production-scale load test.
 
 ## Local development setup
 
@@ -23,7 +48,7 @@ uv sync --all-groups
 docker compose -f infra/compose/docker-compose.yml up -d postgres
 
 # API (background)
-uv run uvicorn schemadrift.main:app --reload --app-dir apps/api/src
+PYTHONPATH=packages/python/src:apps/api/src uv run uvicorn schemadrift.main:app --reload
 
 # Frontend (separate terminal)
 cd apps/web
