@@ -25,6 +25,9 @@ EXPECTED_FILES = (
     "0008_tool_audit.sql",
     "0009_rls_policies.sql",
     "0010_approval_functions.sql",
+    "0011_analysis_version_binding.sql",
+    "0012_sandbox_role.sql",
+    "0013_retention.sql",
 )
 
 TENANT_TABLES = (
@@ -46,6 +49,9 @@ TENANT_TABLES = (
     "approvals",
     "tool_invocations",
     "audit_events",
+    "retention_rows",
+    "legal_holds",
+    "data_exports",
 )
 
 CHECKPOINT_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
