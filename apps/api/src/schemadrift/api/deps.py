@@ -11,7 +11,7 @@ authorize every request and the domain rules remain deterministic.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Annotated, Any
 from uuid import UUID
@@ -20,6 +20,7 @@ from fastapi import Depends, HTTPException, Request
 
 from schemadrift.agent.approvals import InMemoryApprovalStore
 from schemadrift.api.middleware_auth import AuthError, get_actor_id, get_tenant_id
+from schemadrift.application.notifications import Notifier, build_notifier
 from schemadrift.application.upload import validate_upload
 from schemadrift.infrastructure.persistence import (
     DatabaseSession,
@@ -47,6 +48,7 @@ __all__ = [
     "get_analysis_repo",
     "get_approval_store",
     "get_object_store",
+    "get_notifier",
     "get_parser",
     "get_reference_directory",
     "get_uow",
@@ -160,12 +162,22 @@ class DefaultParser:
 class ReferenceDirectory:
     profile_ids: frozenset[UUID] = field(default_factory=frozenset)
     snapshot_ids: frozenset[UUID] = field(default_factory=frozenset)
+    profile_revisions: Mapping[UUID, int] = field(default_factory=dict)
+    snapshot_commits: Mapping[UUID, str] = field(default_factory=dict)
 
     def has_profile(self, profile_id: UUID) -> bool:
         return profile_id in self.profile_ids
 
     def has_snapshot(self, snapshot_id: UUID | None) -> bool:
         return snapshot_id is None or snapshot_id in self.snapshot_ids
+
+    def profile_revision(self, profile_id: UUID) -> int | None:
+        return self.profile_revisions.get(profile_id)
+
+    def snapshot_commit(self, snapshot_id: UUID | None) -> str | None:
+        if snapshot_id is None:
+            return None
+        return self.snapshot_commits.get(snapshot_id)
 
 
 def get_object_store() -> ObjectStore:
@@ -240,3 +252,7 @@ def _env_reference_directory() -> ReferenceDirectory:
 
 def get_approval_store() -> InMemoryApprovalStore:
     return InMemoryApprovalStore()
+
+
+def get_notifier() -> Notifier:
+    return build_notifier()

@@ -76,6 +76,25 @@ def test_analysis_run_optional_fields_accept_none() -> None:
     assert run.postgres_server_version is None
 
 
+def test_analysis_run_version_binding_defaults_to_none() -> None:
+    run = _make_run()
+    assert run.runbook_index_version is None
+    assert run.database_profile_revision is None
+    assert run.source_commit is None
+
+
+def test_analysis_run_version_binding_accepts_values() -> None:
+    run = replace(
+        _make_run(),
+        runbook_index_version="1.0.0",
+        database_profile_revision=3,
+        source_commit="a" * 40,
+    )
+    assert run.runbook_index_version == "1.0.0"
+    assert run.database_profile_revision == 3
+    assert run.source_commit == "a" * 40
+
+
 def test_thread_id_mismatch_raises() -> None:
     run = _make_run()
     with pytest.raises(ValueError):

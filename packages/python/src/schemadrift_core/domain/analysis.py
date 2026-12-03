@@ -61,6 +61,9 @@ class AnalysisRun:
     completed_at: datetime | None
     error_code: str | None
     coverage: Mapping[str, Any]
+    runbook_index_version: str | None = None
+    database_profile_revision: int | None = None
+    source_commit: str | None = None
 
     def __post_init__(self) -> None:
         expected_thread = f"{self.tenant_id}:{self.id}"

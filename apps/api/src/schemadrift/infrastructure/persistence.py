@@ -107,6 +107,15 @@ def _row_to_run(row: Mapping[str, Any]) -> AnalysisRun:
         completed_at=_as_utc(row["completed_at"]) if row["completed_at"] else None,
         error_code=str(row["error_code"]) if row["error_code"] else None,
         coverage=dict(row["coverage"] or {}),
+        runbook_index_version=(
+            str(row["runbook_index_version"]) if row.get("runbook_index_version") else None
+        ),
+        database_profile_revision=(
+            int(row["database_profile_revision"])
+            if row.get("database_profile_revision") is not None
+            else None
+        ),
+        source_commit=str(row["source_commit"]) if row.get("source_commit") else None,
     )
 
 
@@ -121,12 +130,14 @@ INSERT INTO app.analysis_runs (
     tenant_id, id, project_id, database_profile_id, repository_snapshot_id,
     requested_by, migration_artifact_ref, migration_sha256, parser_version,
     rule_set_version, model_config_version, postgres_server_version, thread_id,
-    status, started_at, completed_at, created_at, error_code, coverage
+    status, started_at, completed_at, created_at, error_code, coverage,
+    runbook_index_version, database_profile_revision, source_commit
 ) VALUES (
     %(tenant_id)s, %(id)s, %(project_id)s, %(database_profile_id)s, %(repository_snapshot_id)s,
     %(requested_by)s, %(migration_artifact_ref)s, %(migration_sha256)s, %(parser_version)s,
     %(rule_set_version)s, %(model_config_version)s, %(postgres_server_version)s, %(thread_id)s,
-    %(status)s, %(started_at)s, %(completed_at)s, %(created_at)s, %(error_code)s, %(coverage)s
+    %(status)s, %(started_at)s, %(completed_at)s, %(created_at)s, %(error_code)s, %(coverage)s,
+    %(runbook_index_version)s, %(database_profile_revision)s, %(source_commit)s
 )
 """
 
@@ -162,6 +173,9 @@ class PostgresAnalysisRepository:
                 "created_at": run.created_at,
                 "error_code": run.error_code,
                 "coverage": Jsonb(dict(run.coverage)),
+                "runbook_index_version": run.runbook_index_version,
+                "database_profile_revision": run.database_profile_revision,
+                "source_commit": run.source_commit,
             },
         )
 
