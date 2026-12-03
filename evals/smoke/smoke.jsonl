@@ -1,0 +1,14 @@
+{"id": "smoke-drop-column", "sql": "ALTER TABLE users DROP COLUMN email;", "expect_status": "complete", "expect_kinds": ["DROP COLUMN"]}
+{"id": "smoke-add-column", "sql": "ALTER TABLE users ADD COLUMN email text;", "expect_status": "complete", "expect_kinds": ["ADD COLUMN"]}
+{"id": "smoke-set-not-null", "sql": "ALTER TABLE users ALTER COLUMN email SET NOT NULL;", "expect_status": "complete", "expect_kinds": ["SET NOT NULL"]}
+{"id": "smoke-rename-column", "sql": "ALTER TABLE users RENAME COLUMN email TO email_address;", "expect_status": "complete", "expect_kinds": ["RENAME"]}
+{"id": "smoke-alter-column-type", "sql": "ALTER TABLE users ALTER COLUMN age TYPE bigint USING age::bigint;", "expect_status": "complete", "expect_kinds": ["ALTER COLUMN TYPE"]}
+{"id": "smoke-add-fk", "sql": "ALTER TABLE orders ADD CONSTRAINT fk FOREIGN KEY (user_id) REFERENCES users(id);", "expect_status": "complete", "expect_kinds": ["ADD CONSTRAINT"]}
+{"id": "smoke-create-index-concurrently", "sql": "CREATE INDEX CONCURRENTLY idx ON t (a);", "expect_status": "complete", "expect_kinds": ["CREATE INDEX CONCURRENTLY"]}
+{"id": "smoke-create-table", "sql": "CREATE TABLE t (id bigint PRIMARY KEY);", "expect_status": "complete", "expect_kinds": ["CREATE TABLE"]}
+{"id": "smoke-drop-table", "sql": "DROP TABLE legacy_orders;", "expect_status": "complete", "expect_kinds": ["DROP TABLE"]}
+{"id": "smoke-multi-statement", "sql": "ALTER TABLE t ADD COLUMN a int; CREATE INDEX CONCURRENTLY i ON t (a);", "expect_status": "complete", "expect_kinds": ["ADD COLUMN", "CREATE INDEX CONCURRENTLY"]}
+{"id": "smoke-empty-input", "sql": "", "expect_status": "complete", "expect_kinds": []}
+{"id": "smoke-garbage", "sql": "asdf qwer %^&* !@#", "expect_status": "unsupported", "expect_kinds": ["UNKNOWN"]}
+{"id": "smoke-nul-byte", "sql": "DROP TABLE t;\u0000", "expect_status": "invalid", "expect_kinds": []}
+{"id": "smoke-select-not-ddl", "sql": "SELECT 1;", "expect_status": "unsupported", "expect_kinds": ["UNKNOWN"]}

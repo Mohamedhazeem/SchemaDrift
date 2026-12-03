@@ -236,7 +236,7 @@ Every run outputs `evals/reports/<commit-sha>-<dataset-version>.json` with:
 
 ```bash
 # Fast deterministic smoke suite
-uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
 
 # Retrieval golden set
 uv run python -m schemadrift_eval.retrieval --dataset evals/golden/retrieval_queries.jsonl --top-k 5

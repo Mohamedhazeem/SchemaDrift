@@ -43,7 +43,7 @@ cd apps/web && npm ci && npm run dev                                  # terminal
 
 ```bash
 uv run pytest -q tests/unit tests/integration tests/security
-uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
+PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.smoke --dataset evals/smoke --fail-on-threshold
 cd apps/web && npm run lint && npm run typecheck && npm run test -- --run && npm run build
 ```
 
