@@ -181,13 +181,13 @@
 
 **Independent Test**: Approve Tier-2 → capped run (2 CPU/4 GB/10 min) → plain plan → destroyed.
 
-- [X] T064 [P] [US5] Contract test for `explain_candidate_plan` in `tests/contract/test_sandbox.py`
-- [X] T065 [P] [US5] Integration test for no production route + reaper cleanup in `tests/integration/test_sandbox.py`
+- [X] T064 [P] [US5] Contract test for `explain_candidate_plan` in `tests/contract/test_mcp_sandbox.py`
+- [X] T065 [P] [US5] Integration test for no production route + reaper cleanup in `tests/integration/test_sandbox_isolation.py`, `tests/integration/test_sandbox_executor.py`
 - [X] T066 [P] [US5] Create `SandboxRun` + `MigrationProposal` entities in `packages/python/src/schemadrift_core/domain/sandbox.py`
 - [X] T067 [US5] Implement Tier-2 approval flow (`interrupt()`) in `apps/api/src/schemadrift/agent/graph.py`
-- [X] T068 [US5] Implement sandbox runner (fixed image, caps, no egress) in `apps/sandbox-runner/src/runner.py`
-- [X] T069 [US5] Enforce AST allowlist + fail-closed on ANALYZE in `apps/sandbox-runner/src/policy.py`
-- [X] T070 [US5] Implement TTL reaper in `apps/sandbox-runner/src/reaper.py`
+- [X] T068 [US5] Implement sandbox runner (fixed image, caps, no egress) in `apps/sandbox-runner/src/schemadrift_sandbox/runner.py`
+- [X] T069 [US5] Enforce AST allowlist + fail-closed on ANALYZE in `apps/mcp/src/schemadrift_mcp/tools/sandbox.py`, `apps/sandbox-runner/src/schemadrift_sandbox/executor.py`
+- [ ] T070 [US5] Implement independent TTL reaper (outer ≤1h orphan TTL) — NOT yet implemented; `apps/sandbox-runner/src/schemadrift_sandbox/reaper.py` does not exist (FR-029 gap)
 
 **Checkpoint**: US5 functional.
 

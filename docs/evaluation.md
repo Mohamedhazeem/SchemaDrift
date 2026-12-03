@@ -253,6 +253,8 @@ PYTHONPATH=packages/python/src uv run python -m schemadrift_eval.scenarios --dat
 uv run pytest -q tests/security
 
 # Full eval (explicitly opt-in; requires provider credentials and spend cap)
+# NOTE: `schemadrift_eval.full` is not yet implemented (only smoke/retrieval/scenarios
+# ship today). This command is the documented target and will fail until that harness lands.
 SCHEMADRIFT_EVAL_ALLOW_PAID=true uv run python -m schemadrift_eval.full --max-cost-usd 5.00
 ```
 

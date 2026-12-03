@@ -20,10 +20,10 @@ benchmark; treat them as evidence the deterministic core works, not as latency c
 | Gate / metric | Result |
 |---|---|
 | Python gates (ruff, ruff format, mypy, bandit) | clean (mypy: 83–88 files, strict) |
-| pytest | 955 passed, 2 skipped (live-DB) |
+| pytest | 969 passed, 2 skipped (live-DB) |
 | Frontend | lint, typecheck, 16 vitest tests, `next build` clean |
 | Offline eval harness (`schemadrift_eval.smoke`) | 14/14 fixtures pass |
-| Offline scenario eval (`schemadrift_eval.scenarios`) | 14/14 fixtures pass |
+| Offline scenario eval (`schemadrift_eval.scenarios`) | 62/62 fixtures pass |
 | Offline retrieval eval (`schemadrift_eval.retrieval`) | recall@5 = 1.000 on 10 synthetic queries |
 | Parser smoke latency (700 samples) | p50 0.04 ms, p95 0.12 ms |
 | Parse+rules pipeline smoke latency (700 samples) | p50 0.10 ms, p95 0.21 ms; model cost $0.00 (deterministic path, no model calls) |
@@ -31,9 +31,11 @@ benchmark; treat them as evidence the deterministic core works, not as latency c
 | Security gates | gitleaks clean; `pip-audit`, `bandit`, `npm audit --omit=dev` clean; no production-write path detected |
 | Retention ADR | `docs/adr/0001-retention-approval-notification.md` reconciles 90-day retention with `docs/security.md` §9 |
 
-Not yet measured: hazard recall/precision on the 60-case golden benchmark (fixtures not
-yet created), end-to-end latency with a real model provider, sandbox sandbox-image
-behavior under adversarial load, and any production-scale load test.
+Not yet measured: hazard recall/precision against the full 60-case golden benchmark
+(62 cases now ship in `evals/scenarios/scenarios.jsonl` per ADR-0007; the Tier-0
+`evals/golden/` migration remains future work), end-to-end latency with a real model
+provider, sandbox sandbox-image behavior under adversarial load, and any
+production-scale load test.
 
 ## Local development setup
 
