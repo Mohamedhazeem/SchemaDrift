@@ -152,3 +152,19 @@ def test_protocol_structural_conformance(tmp_path: Path) -> None:
 
     assert isinstance(result, SourceArchive)
     assert isinstance(result.files[0], SourceFile)
+
+
+def test_nested_archive_rejected(tmp_path: Path) -> None:
+    archive = _write_zip(tmp_path / "nested.zip", [("inner.zip", b"PK\x03\x04")])
+
+    with pytest.raises(ArchiveRejectedError):
+        _source(archive).fetch(_TENANT, _PROJECT)
+
+
+def test_high_compression_ratio_rejected(tmp_path: Path) -> None:
+    archive = tmp_path / "ratio.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("a.py", b"\x00" * 2_000_000)
+
+    with pytest.raises(ArchiveRejectedError):
+        _source(archive).fetch(_TENANT, _PROJECT)

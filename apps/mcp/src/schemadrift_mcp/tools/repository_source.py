@@ -17,8 +17,25 @@ import jwt
 _MAX_TOTAL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
 _MAX_SINGLE_FILE_BYTES = 5 * 1024 * 1024
 _MAX_ENTRIES = 5_000
+_MAX_COMPRESSION_RATIO = 1_000
 _HTTP_TIMEOUT_SECONDS = 30.0
 _JWT_EXPIRY_SECONDS = 540
+
+_ARCHIVE_SUFFIXES = (
+    ".zip",
+    ".tar",
+    ".tar.gz",
+    ".tgz",
+    ".tar.bz2",
+    ".tbz2",
+    ".tar.xz",
+    ".txz",
+    ".gz",
+    ".bz2",
+    ".xz",
+    ".7z",
+    ".rar",
+)
 
 _SNAPSHOT_NAMESPACE = UUID("6f2d8f4a-1c3b-5d4e-9a7f-0b1c2d3e4f50")
 _DRIVE_PREFIX = re.compile(r"^[A-Za-z]:")
@@ -82,6 +99,13 @@ class RepositorySource(Protocol):
 
 
 def _classify(info: zipfile.ZipInfo) -> str:
+    """Classify a ZIP entry.
+
+    The ZIP format cannot encode hard links (only regular files, directories and
+    symlinks), and extraction here only reads entry bytes and never creates
+    filesystem links, so a hard-link escape is structurally impossible. Any entry
+    whose Unix mode is not a regular file or directory is rejected as ``special``.
+    """
     name = info.filename
     mode = info.external_attr >> 16
     if name.endswith("/"):
@@ -111,6 +135,11 @@ def _normalize(name: str) -> str:
 def _language(path: str) -> str:
     suffix = os.path.splitext(path)[1].lower()
     return _LANGUAGE_BY_SUFFIX.get(suffix, "unknown")
+
+
+def _is_nested_archive(path: str) -> bool:
+    lowered = path.lower()
+    return any(lowered.endswith(suffix) for suffix in _ARCHIVE_SUFFIXES)
 
 
 def _commit_sha(files: tuple[SourceFile, ...]) -> str:
@@ -156,6 +185,9 @@ def _extract(
             raise ArchiveRejectedError(f"duplicate entry rejected: {path!r}")
         seen.add(path)
 
+        if _is_nested_archive(path):
+            raise ArchiveRejectedError(f"nested archive rejected: {path!r}")
+
         if info.file_size > max_file_bytes:
             raise ArchiveRejectedError(
                 f"file {path!r} size {info.file_size} exceeds cap {max_file_bytes}"
@@ -163,6 +195,11 @@ def _extract(
         total_bytes += info.file_size
         if total_bytes > max_total_bytes:
             raise ArchiveRejectedError(f"total uncompressed size exceeds cap {max_total_bytes}")
+
+        if info.compress_size > 0 and info.file_size // info.compress_size > _MAX_COMPRESSION_RATIO:
+            raise ArchiveRejectedError(
+                f"file {path!r} compression ratio exceeds cap {_MAX_COMPRESSION_RATIO}"
+            )
 
         data = archive.read(info)
         if len(data) > max_file_bytes:
