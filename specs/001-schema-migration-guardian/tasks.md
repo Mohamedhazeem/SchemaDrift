@@ -307,7 +307,7 @@ Task: "Create AnalysisRun + AnalysisArtifact entities in packages/python/src/sch
 - [X] W06 [Web] Playwright e2e (login → submit → report), 3/3 passing; web lint/typecheck/vitest/build green
 - [X] W07 [Docs] ADR-0008 (BFF + replay defense + Postgres system of record), UI guidelines, README/SETUP/env example/quickstart refreshed; e2e script documented
 - [ ] W08 [Tier-0, needs sign-off] Update `docs/security.md` and `docs/architecture.md` to describe BFF + jti replay defense (supersedes nonce design) per ADR-0008; requires explicit human approval per AGENTS.md
-- [ ] W09 [Follow-up] Persist findings/evidence rows (currently report is regenerated from coverage); replace per-node jti cache with shared store for multi-replica deployments
+- [X] W09 [Follow-up] Persist findings/evidence rows at full fidelity (migration 0014 adds evidence_ids/unresolved_assumptions columns) and replace the per-node jti cache with a shared store (migration 0015 `app.replay_jti` + `PostgresReplayCache`) for multi-replica deployments
 
 ## Phase 12: Convergence (2026-12-03)
 
@@ -366,4 +366,4 @@ These were real spec requirements (FR-019–027, FR-035–039, FR-040/043/044/02
 - [X] T126 Persist immutable findings/evidence rows at analysis time and read them back (replace regenerate-from-coverage) per FR-040 / W09
 - [X] T133 Drive SSE progress from the durable checkpoint/graph and expose a resume entry point per FR-026 / US7-AS1
 
-**Known gaps (follow-up, not release blockers for the offline gate):** Postgres finding/evidence adapters reconstruct `unresolved_assumptions` as `[]` (no column; full fidelity preserved on the in-memory path and in the report artifact); the sandbox runner default is the deterministic in-memory fake (real per-run Docker backend is an adapter behind ADR-0006); multi-replica jti cache remains W09.
+**Known gaps (follow-up, not release blockers for the offline gate):** the sandbox runner default is the deterministic in-memory fake (real per-run Docker backend is an adapter behind ADR-0006); the shared jti/findings-fidelity follow-up is now implemented (W09, migrations 0014/0015).

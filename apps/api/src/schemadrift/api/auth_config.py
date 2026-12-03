@@ -112,6 +112,44 @@ class PostgresMembershipResolver:
         self._pool.close()
 
 
+class PostgresReplayCache:
+    """Shared, cross-replica JWT id replay cache backed by app.replay_jti (W09).
+
+    First use of a ``jti`` wins; replays are rejected. Because the table is shared,
+    every API replica enforces single-use tokens (the node-local cache only protects
+    one process). Expired rows are purged opportunistically on write. ``pool`` is
+    injectable for tests.
+    """
+
+    def __init__(
+        self,
+        database_url: str | None = None,
+        *,
+        pool: Any | None = None,
+        min_size: int = 1,
+        max_size: int = 4,
+    ) -> None:
+        self._pool = pool or ConnectionPool(
+            database_url or "",
+            min_size=min_size,
+            max_size=max_size,
+            kwargs={"row_factory": dict_row, "autocommit": True},
+        )
+
+    def check_and_record(self, jti: str, expires_at: float) -> bool:
+        with self._pool.connection() as conn:
+            conn.execute("DELETE FROM app.replay_jti WHERE expires_at <= now()")
+            cursor = conn.execute(
+                "INSERT INTO app.replay_jti (jti, expires_at)"
+                " VALUES (%s, to_timestamp(%s)) ON CONFLICT (jti) DO NOTHING",
+                (jti, expires_at),
+            )
+            return bool(cursor.rowcount and cursor.rowcount > 0)
+
+    def close(self) -> None:
+        self._pool.close()
+
+
 class DenyAllVerifier:
     """Fail-closed stand-in used when auth is misconfigured: rejects everything."""
 
@@ -165,6 +203,7 @@ def build_auth(
 __all__ = [
     "DevTokenVerifier",
     "PostgresMembershipResolver",
+    "PostgresReplayCache",
     "DenyAllMembershipResolver",
     "build_auth",
 ]
