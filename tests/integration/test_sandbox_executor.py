@@ -133,6 +133,18 @@ def test_analyze_option_is_rejected_before_use() -> None:
     assert _explain_calls(cursor) == []
 
 
+def test_privileged_operation_is_rejected_before_use() -> None:
+    cursor = _FakeCursor(read_only="on")
+    bad = _plan((_statement("q1", b'{"name":"grant all on t to x"}'),))
+
+    execution = execute_plan(_factory(cursor), bad)
+
+    result = execution.results[0]
+    assert result.status == "failed"
+    assert result.error_code == "UNSAFE_OPERATION"
+    assert _explain_calls(cursor) == []
+
+
 def test_original_bytes_are_applied() -> None:
     cursor = _FakeCursor(read_only="on")
     raw = b'{"order":1,"name":"add_column"}'

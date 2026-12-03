@@ -21,6 +21,17 @@ _SET_READ_ONLY = "SET TRANSACTION READ ONLY"
 _SHOW_READ_ONLY = "SHOW transaction_read_only"
 _EXPLAIN_TEMPLATE = "EXPLAIN (FORMAT JSON) %s"
 _ANALYZE_TOKEN = re.compile(r"\banalyze\b", re.IGNORECASE)
+_FORBIDDEN_TOKENS = (
+    r"\b(grant|revoke)\b",
+    r"\bcreate\s+extension\b",
+    r"\b(alter|drop)\s+(role|user|database|system|tablespace)\b",
+    r"\bset\s+(role|session\s+authorization)\b",
+    r"\b(do|call)\b",
+    r"\bcopy\b[\s\S]*\bprogram\b",
+    r"\b(dblink|postgres_fdw|lo_import|lo_export|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_logdir_ls)\b",
+    r"\b(ftp|https?)://",
+)
+_FORBIDDEN_PATTERN = re.compile("|".join(_FORBIDDEN_TOKENS), re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +87,8 @@ def _execute_statement(
         return ExecutionResult(query_id, None, "failed", "INVALID_STATEMENT_ENCODING")
     if _ANALYZE_TOKEN.search(query_text):
         return ExecutionResult(query_id, None, "failed", "ANALYZE_FORBIDDEN")
+    if _FORBIDDEN_PATTERN.search(query_text):
+        return ExecutionResult(query_id, None, "failed", "UNSAFE_OPERATION")
     cur = conn.cursor()
     try:
         cur.execute(_SET_READ_ONLY)
