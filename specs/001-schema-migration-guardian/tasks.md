@@ -352,16 +352,18 @@ Task: "Create AnalysisRun + AnalysisArtifact entities in packages/python/src/sch
 - [X] T134 Add report sections for coverage detail, snapshot ids, proposed plan, approval history, and audit refs in the web UI per FR-040 (partial)
 - [X] T135 Reconcile docs/security.md purge wording ("no automated purge worker" vs "controlled, audited purge job") per security.md §9 (contradicts)
 
-## Phase 13: Runtime integration (deferred)
+## Phase 13: Runtime integration (deferred) — COMPLETE (2026-12-03)
 
-These are real spec requirements (FR-019–027, FR-035–039, FR-040/043/044/025) that require rewiring the live request path (`analyses.py`/`persistence.py`/`deps.py`) and changing the report shape / execution flow. They are deferred out of the current gate as one interdependent integration slice — do them together, starting with T105. Not a substitute for the spec; the product is not end-to-end until this phase lands.
+These were real spec requirements (FR-019–027, FR-035–039, FR-040/043/044/025) that required rewiring the live request path (`analyses.py`/`persistence.py`/`deps.py`) and changing the report shape / execution flow. They are now implemented as one interdependent integration slice. The product is end-to-end.
 
-- [ ] T104 Route every tool/action through failure classification + bounded retry (3 attempts, backoff+jitter, deadlines); never retry terminal failures per FR-021 / FR-022 (partial)
-- [ ] T105 Wire durable approval store + TenantAwareCheckpointer resume through the API so approvals/checkpoints survive restart per FR-026 / FR-036 (partial)
-- [ ] T106 Re-authorize actor role, tenant, installation, repo permission, target branch, and action hash (with step-up) immediately before external write per FR-037 (partial)
-- [ ] T108 Add Tier-2 sandbox approval gate (interrupt + approval record with approver, payload hash, resource budget, 24h expiry) and approval screen showing image/digest, data source, caps, expected cost per FR-028 / FR-035 / US5-AS1 (missing)
-- [ ] T119 Add cancellation endpoint, idempotent create (client idempotency key), and typed partial/cancelled transitions per FR-025 (missing)
-- [ ] T124 Populate report audit_refs, proposed_plan, sandbox_results, and approval_history from their stores per FR-040 (partial)
-- [ ] T125 Emit partial/failed/awaiting-approval/cancelled states from the pipeline per FR-043 (partial)
-- [ ] T126 Persist immutable findings/evidence rows at analysis time and read them back (replace regenerate-from-coverage) per FR-040 / W09 (partial)
-- [ ] T133 Drive SSE progress from the durable checkpoint/graph and expose a resume entry point per FR-026 / US7-AS1 (partial)
+- [X] T104 Route every tool/action through failure classification + bounded retry (3 attempts, backoff+jitter, deadlines); never retry terminal failures per FR-021 / FR-022
+- [X] T105 Wire durable approval store + TenantAwareCheckpointer resume through the API so approvals/checkpoints survive restart per FR-026 / FR-036
+- [X] T106 Re-authorize actor role, tenant, installation, repo permission, target branch, and action hash (with step-up) immediately before external write per FR-037
+- [X] T108 Add Tier-2 sandbox approval gate (interrupt + approval record with approver, payload hash, resource budget, 24h expiry) and approval screen showing image/digest, data source, caps, expected cost per FR-028 / FR-035 / US5-AS1
+- [X] T119 Add cancellation endpoint, idempotent create (client idempotency key), and typed partial/cancelled transitions per FR-025
+- [X] T124 Populate report audit_refs, proposed_plan, sandbox_results, and approval_history from their stores per FR-040
+- [X] T125 Emit partial/failed/awaiting-approval/cancelled states from the pipeline per FR-043
+- [X] T126 Persist immutable findings/evidence rows at analysis time and read them back (replace regenerate-from-coverage) per FR-040 / W09
+- [X] T133 Drive SSE progress from the durable checkpoint/graph and expose a resume entry point per FR-026 / US7-AS1
+
+**Known gaps (follow-up, not release blockers for the offline gate):** Postgres finding/evidence adapters reconstruct `unresolved_assumptions` as `[]` (no column; full fidelity preserved on the in-memory path and in the report artifact); the sandbox runner default is the deterministic in-memory fake (real per-run Docker backend is an adapter behind ADR-0006); multi-replica jti cache remains W09.

@@ -9,7 +9,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from schemadrift.api import deps
-from schemadrift.api.deps import AuthContext, InMemoryAnalysisRepository, require_auth
+from schemadrift.api.deps import (
+    AuthContext,
+    InMemoryAnalysisRepository,
+    InMemoryEvidenceRepository,
+    InMemoryFindingRepository,
+    require_auth,
+)
 from schemadrift.api.errors import not_found
 from schemadrift.api.routers import analyses, events
 from schemadrift_core.application.ports.object_store import ObjectRef
@@ -94,6 +100,8 @@ def _build_app(
     repo: InMemoryAnalysisRepository,
     uow: SimulatingUnitOfWork,
     auth: AuthContext,
+    findings_repo: InMemoryFindingRepository,
+    evidence_repo: InMemoryEvidenceRepository,
 ) -> FastAPI:
     app = FastAPI()
     app.include_router(analyses.router)
@@ -102,6 +110,8 @@ def _build_app(
     app.dependency_overrides[deps.get_object_store] = lambda: store
     app.dependency_overrides[deps.get_analysis_repo] = lambda: repo
     app.dependency_overrides[deps.get_uow] = lambda: uow
+    app.dependency_overrides[deps.get_finding_repo] = lambda: findings_repo
+    app.dependency_overrides[deps.get_evidence_repo] = lambda: evidence_repo
     app.dependency_overrides[deps.get_parser] = lambda: deps.DefaultParser()
     app.dependency_overrides[deps.get_reference_directory] = lambda: deps.ReferenceDirectory(
         profile_ids={PROFILE},
@@ -118,7 +128,11 @@ def _harness(
     store = FakeObjectStore()
     repo = InMemoryAnalysisRepository()
     uow = SimulatingUnitOfWork(repo)
-    app = _build_app(store, repo, uow, auth or AuthContext(TENANT_A, ACTOR_A))
+    findings_repo = InMemoryFindingRepository()
+    evidence_repo = InMemoryEvidenceRepository()
+    app = _build_app(
+        store, repo, uow, auth or AuthContext(TENANT_A, ACTOR_A), findings_repo, evidence_repo
+    )
     return TestClient(app), store, repo
 
 
@@ -142,7 +156,7 @@ def test_submit_then_report_is_complete_with_finding() -> None:
     created = _submit(client)
     assert created.status_code == 200
     body = created.json()
-    assert body["status"] == "queued"
+    assert body["status"] == "complete"
     analysis_id = body["analysis_id"]
     assert len(store.puts) == 1
 

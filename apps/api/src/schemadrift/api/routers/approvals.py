@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from schemadrift.agent.approvals import (
@@ -22,6 +23,7 @@ from schemadrift.agent.approvals import (
     RequesterCannotDecide,
     decide,
 )
+from schemadrift.agent.sandbox_flow import approval_view
 from schemadrift.api.deps import AuthContext, get_approval_store, require_auth
 from schemadrift.api.errors import ErrorCode, authorization_denied, cross_tenant, error
 from schemadrift_core.domain.approval import ApprovalDecision
@@ -33,6 +35,19 @@ class DecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: ApprovalDecision
+
+
+@router.get("/{approval_id}", response_model=None)
+async def get_approval(
+    approval_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    store: Annotated[ApprovalStore, Depends(get_approval_store)],
+) -> dict[str, Any] | JSONResponse:
+    approval = store.get(auth.tenant_id, approval_id)
+    if approval is None or approval.tenant_id != auth.tenant_id:
+        exc = cross_tenant()
+        return JSONResponse(status_code=exc.status_code, content=exc.detail)
+    return approval_view(approval)
 
 
 @router.post("/{approval_id}/decision", response_model=None)

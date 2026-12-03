@@ -23,6 +23,13 @@ from psycopg_pool import ConnectionPool
 
 from schemadrift_core.application.ports.repositories import TenantContext
 from schemadrift_core.domain.analysis import AnalysisRun, AnalysisStatus
+from schemadrift_core.domain.approval import (
+    Approval,
+    ApprovalActionType,
+    ApprovalDecision,
+    ApprovalTier,
+    ExecutionStatus,
+)
 
 _POOLS: dict[str, ConnectionPool] = {}
 
@@ -281,3 +288,257 @@ def fetch_reference_ids(
         )
         snapshots = frozenset(UUID(str(row["id"])) for row in cur.fetchall())
     return profiles, snapshots
+
+
+def _row_to_approval(row: Mapping[str, Any]) -> Approval:
+    return Approval(
+        tenant_id=UUID(str(row["tenant_id"])),
+        id=UUID(str(row["id"])),
+        analysis_id=UUID(str(row["analysis_id"])),
+        proposal_id=UUID(str(row["proposal_id"])) if row["proposal_id"] else None,
+        action_type=ApprovalActionType(str(row["action_type"])),
+        tier=ApprovalTier(int(row["tier"])),
+        action_payload=dict(row["action_payload"] or {}),
+        action_hash=bytes(row["action_hash"]),
+        requested_by=UUID(str(row["requested_by"])),
+        decided_by=UUID(str(row["decided_by"])) if row["decided_by"] else None,
+        decision=ApprovalDecision(str(row["decision"])),
+        requested_at=_as_utc(row["requested_at"]),
+        decided_at=_as_utc(row["decided_at"]) if row["decided_at"] else None,
+        expires_at=_as_utc(row["expires_at"]),
+        idempotency_key=str(row["idempotency_key"]),
+        execution_status=ExecutionStatus(str(row["execution_status"])),
+        external_resource_id=row["external_resource_id"],
+        external_resource_url=row["external_resource_url"],
+    )
+
+
+_APPROVAL_INSERT_SQL = """
+INSERT INTO app.approvals (
+    tenant_id, id, analysis_id, proposal_id, action_type, tier, action_payload,
+    action_hash, requested_by, decided_by, decision, requested_at, decided_at,
+    expires_at, idempotency_key, execution_status, external_resource_id,
+    external_resource_url
+) VALUES (
+    %(tenant_id)s, %(id)s, %(analysis_id)s, %(proposal_id)s, %(action_type)s, %(tier)s,
+    %(action_payload)s, %(action_hash)s, %(requested_by)s, %(decided_by)s, %(decision)s,
+    %(requested_at)s, %(decided_at)s, %(expires_at)s, %(idempotency_key)s,
+    %(execution_status)s, %(external_resource_id)s, %(external_resource_url)s
+)
+ON CONFLICT (tenant_id, id) DO UPDATE SET
+    decision = EXCLUDED.decision,
+    decided_by = EXCLUDED.decided_by,
+    decided_at = EXCLUDED.decided_at,
+    execution_status = EXCLUDED.execution_status,
+    external_resource_id = EXCLUDED.external_resource_id,
+    external_resource_url = EXCLUDED.external_resource_url
+"""
+
+
+class PostgresApprovalStore:
+    """Durable approval store backed by app.approvals (T105)."""
+
+    def __init__(self, session: DatabaseSession) -> None:
+        self._session = session
+
+    def put(self, approval: Approval) -> None:
+        self._session.conn.execute(
+            _APPROVAL_INSERT_SQL,
+            {
+                "tenant_id": approval.tenant_id,
+                "id": approval.id,
+                "analysis_id": approval.analysis_id,
+                "proposal_id": approval.proposal_id,
+                "action_type": approval.action_type.value,
+                "tier": int(approval.tier),
+                "action_payload": Jsonb(dict(approval.action_payload)),
+                "action_hash": approval.action_hash,
+                "requested_by": approval.requested_by,
+                "decided_by": approval.decided_by,
+                "decision": approval.decision.value,
+                "requested_at": approval.requested_at,
+                "decided_at": approval.decided_at,
+                "expires_at": approval.expires_at,
+                "idempotency_key": approval.idempotency_key,
+                "execution_status": approval.execution_status.value,
+                "external_resource_id": approval.external_resource_id,
+                "external_resource_url": approval.external_resource_url,
+            },
+        )
+
+    def get(self, tenant_id: UUID, approval_id: UUID) -> Approval | None:
+        row = self._session.conn.execute(
+            "SELECT * FROM app.approvals WHERE tenant_id = %s AND id = %s",
+            (tenant_id, approval_id),
+        ).fetchone()
+        return _row_to_approval(row) if row else None
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Approval]:
+        rows = self._session.conn.execute(
+            "SELECT * FROM app.approvals WHERE tenant_id = %s AND analysis_id = %s"
+            " ORDER BY requested_at",
+            (tenant_id, analysis_id),
+        ).fetchall()
+        return [_row_to_approval(row) for row in rows]
+
+
+_FINDING_INSERT_SQL = """
+INSERT INTO app.findings (
+    tenant_id, id, analysis_id, rule_id, rule_version, title, severity, confidence,
+    status, summary, affected_objects, source_span, recommendation, reversibility
+) VALUES (
+    %(tenant_id)s, %(id)s, %(analysis_id)s, %(rule_id)s, %(rule_version)s, %(title)s,
+    %(severity)s, %(confidence)s, %(status)s, %(summary)s, %(affected_objects)s,
+    %(source_span)s, %(recommendation)s, %(reversibility)s
+)
+"""
+
+_FINDING_EVIDENCE_SQL = """
+INSERT INTO app.finding_evidence (tenant_id, finding_id, evidence_id, relation)
+VALUES (%(tenant_id)s, %(finding_id)s, %(evidence_id)s, 'supports')
+ON CONFLICT DO NOTHING
+"""
+
+
+def _as_datetime(value: str) -> datetime:
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+
+
+def _as_bytes(value: str) -> bytes:
+    return bytes.fromhex(str(value))
+
+
+class PostgresFindingRepository:
+    """Append-only finding store backed by app.findings (T126)."""
+
+    def __init__(self, session: DatabaseSession) -> None:
+        self._session = session
+
+    def add_many(
+        self, tenant_id: UUID, analysis_id: UUID, findings: Sequence[Mapping[str, Any]]
+    ) -> None:
+        for item in findings:
+            self._session.conn.execute(
+                _FINDING_INSERT_SQL,
+                {
+                    "tenant_id": tenant_id,
+                    "id": UUID(str(item["id"])),
+                    "analysis_id": analysis_id,
+                    "rule_id": str(item["rule_id"]),
+                    "rule_version": str(item.get("rule_version", "1.0.0")),
+                    "title": str(item["title"]),
+                    "severity": str(item["severity"]),
+                    "confidence": str(item["confidence"]),
+                    "status": str(item["status"]),
+                    "summary": str(item["summary"]),
+                    "affected_objects": Jsonb(list(item.get("affected_objects", []))),
+                    "source_span": Jsonb(dict(item["source_span"]))
+                    if item.get("source_span")
+                    else None,
+                    "recommendation": Jsonb(dict(item.get("recommendation", {}))),
+                    "reversibility": str(item["reversibility"]),
+                },
+            )
+            for evidence_id in item.get("evidence_ids", []):
+                self._session.conn.execute(
+                    _FINDING_EVIDENCE_SQL,
+                    {
+                        "tenant_id": tenant_id,
+                        "finding_id": UUID(str(item["id"])),
+                        "evidence_id": UUID(str(evidence_id)),
+                    },
+                )
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Mapping[str, Any]]:
+        rows = self._session.conn.execute(
+            "SELECT * FROM app.findings WHERE tenant_id = %s AND analysis_id = %s"
+            " ORDER BY created_at",
+            (tenant_id, analysis_id),
+        ).fetchall()
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            evidence_rows = self._session.conn.execute(
+                "SELECT evidence_id FROM app.finding_evidence"
+                " WHERE tenant_id = %s AND finding_id = %s",
+                (tenant_id, row["id"]),
+            ).fetchall()
+            result.append(
+                {
+                    "id": str(row["id"]),
+                    "rule_id": str(row["rule_id"]),
+                    "title": str(row["title"]),
+                    "severity": str(row["severity"]),
+                    "confidence": str(row["confidence"]),
+                    "status": str(row["status"]),
+                    "summary": str(row["summary"]),
+                    "affected_objects": list(row["affected_objects"] or []),
+                    "source_span": dict(row["source_span"]) if row["source_span"] else None,
+                    "evidence_ids": [str(e["evidence_id"]) for e in evidence_rows],
+                    "recommendation": dict(row["recommendation"] or {}),
+                    "reversibility": str(row["reversibility"]),
+                    "unresolved_assumptions": [],
+                }
+            )
+        return result
+
+
+_EVIDENCE_INSERT_SQL = """
+INSERT INTO app.evidence (
+    tenant_id, id, analysis_id, evidence_type, source_ref, observed_at, source_version,
+    content_hash, redacted_excerpt, structured_value, validity
+) VALUES (
+    %(tenant_id)s, %(id)s, %(analysis_id)s, %(evidence_type)s, %(source_ref)s,
+    %(observed_at)s, %(source_version)s, %(content_hash)s, %(redacted_excerpt)s,
+    %(structured_value)s, %(validity)s
+)
+"""
+
+
+class PostgresEvidenceRepository:
+    """Append-only evidence store backed by app.evidence (T126)."""
+
+    def __init__(self, session: DatabaseSession) -> None:
+        self._session = session
+
+    def add_many(
+        self, tenant_id: UUID, analysis_id: UUID, evidence: Sequence[Mapping[str, Any]]
+    ) -> None:
+        for item in evidence:
+            self._session.conn.execute(
+                _EVIDENCE_INSERT_SQL,
+                {
+                    "tenant_id": tenant_id,
+                    "id": UUID(str(item["id"])),
+                    "analysis_id": analysis_id,
+                    "evidence_type": str(item["evidence_type"]),
+                    "source_ref": Jsonb(dict(item.get("source_ref", {}))),
+                    "observed_at": _as_datetime(item["observed_at"]),
+                    "source_version": item.get("source_version"),
+                    "content_hash": _as_bytes(item["content_hash"]),
+                    "redacted_excerpt": item.get("redacted_excerpt"),
+                    "structured_value": Jsonb(dict(item.get("structured_value", {}))),
+                    "validity": str(item["validity"]),
+                },
+            )
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Mapping[str, Any]]:
+        rows = self._session.conn.execute(
+            "SELECT * FROM app.evidence WHERE tenant_id = %s AND analysis_id = %s"
+            " ORDER BY created_at",
+            (tenant_id, analysis_id),
+        ).fetchall()
+        return [
+            {
+                "id": str(row["id"]),
+                "analysis_id": str(row["analysis_id"]),
+                "evidence_type": str(row["evidence_type"]),
+                "source_ref": dict(row["source_ref"] or {}),
+                "observed_at": _as_utc(row["observed_at"]).isoformat(),
+                "source_version": row["source_version"],
+                "content_hash": bytes(row["content_hash"]).hex(),
+                "redacted_excerpt": row["redacted_excerpt"],
+                "structured_value": dict(row["structured_value"] or {}),
+                "validity": str(row["validity"]),
+            }
+            for row in rows
+        ]

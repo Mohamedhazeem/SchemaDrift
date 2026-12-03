@@ -1,5 +1,5 @@
 import contextlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from typing import Any, Protocol, TypeVar, runtime_checkable
@@ -104,9 +104,37 @@ class UnitOfWork(Protocol):
     async def rollback(self) -> None: ...
 
 
+@runtime_checkable
+class FindingRepository(Protocol):
+    """Append-only store for immutable finding rows (FR-040, T126)."""
+
+    def add_many(
+        self, tenant_id: UUID, analysis_id: UUID, findings: Sequence[Mapping[str, Any]]
+    ) -> None: ...
+
+    def list_by_analysis(
+        self, tenant_id: UUID, analysis_id: UUID
+    ) -> Sequence[Mapping[str, Any]]: ...
+
+
+@runtime_checkable
+class EvidenceRepository(Protocol):
+    """Append-only store for immutable evidence rows (FR-040, T126)."""
+
+    def add_many(
+        self, tenant_id: UUID, analysis_id: UUID, evidence: Sequence[Mapping[str, Any]]
+    ) -> None: ...
+
+    def list_by_analysis(
+        self, tenant_id: UUID, analysis_id: UUID
+    ) -> Sequence[Mapping[str, Any]]: ...
+
+
 __all__ = [
     "ACTOR_GUC",
     "TENANT_GUC",
+    "EvidenceRepository",
+    "FindingRepository",
     "Repository",
     "SetConfigStatement",
     "TenantContext",

@@ -23,14 +23,19 @@ from schemadrift_core.application.ports.repositories import AnalysisRunRepositor
 
 router = APIRouter(prefix="/analyses", dependencies=[Depends(require_auth)])
 
+_TERMINAL = frozenset({"complete", "partial", "failed", "cancelled"})
+
 
 def _frame(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-async def _stream(status: str, thread_id: str) -> AsyncIterator[str]:
+async def _stream(status: str, thread_id: str, analysis_id: UUID) -> AsyncIterator[str]:
     yield _frame("progress", {"status": status, "thread_id": thread_id})
-    yield _frame("terminal", {"status": status, "thread_id": thread_id})
+    terminal: dict[str, Any] = {"status": status, "thread_id": thread_id}
+    if status not in _TERMINAL:
+        terminal["resume_url"] = f"/analyses/{analysis_id}/resume"
+    yield _frame("terminal", terminal)
 
 
 @router.get("/{analysis_id}/events", response_model=None)
@@ -44,4 +49,6 @@ async def stream_events(
         exc: HTTPException = cross_tenant()
         return JSONResponse(status_code=exc.status_code, content=exc.detail)
     thread_id = build_thread_id(auth.tenant_id, analysis_id)
-    return StreamingResponse(_stream(run.status.value, thread_id), media_type="text/event-stream")
+    return StreamingResponse(
+        _stream(run.status.value, thread_id, analysis_id), media_type="text/event-stream"
+    )

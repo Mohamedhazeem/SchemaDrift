@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, TypedDict, runtime_checkable
@@ -80,12 +80,36 @@ class ApprovalStore(Protocol):
 
     def get(self, tenant_id: UUID, approval_id: UUID) -> Approval | None: ...
 
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Approval]: ...
+
 
 @runtime_checkable
 class Reconciler(Protocol):
     def reconcile(
         self, approval: Approval, *, installation_id: str, owner: str, repo: str
     ) -> DraftPullRequest | None: ...
+
+
+@runtime_checkable
+class ExternalWriteAuthorizer(Protocol):
+    """Re-authorizes an external write immediately before it runs (FR-037, T106).
+
+    Implementations MUST raise :class:`ApprovalAccessDenied` when the actor role,
+    tenant, installation, repository permission, target branch, or action hash no
+    longer authorizes the exact approved action.
+    """
+
+    def authorize(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID,
+        installation_id: str,
+        owner: str,
+        repo: str,
+        base_branch: str,
+        action_hash: bytes,
+    ) -> None: ...
 
 
 class InMemoryApprovalStore:
@@ -97,6 +121,13 @@ class InMemoryApprovalStore:
 
     def get(self, tenant_id: UUID, approval_id: UUID) -> Approval | None:
         return self._items.get((tenant_id, approval_id))
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Approval]:
+        return tuple(
+            approval
+            for (row_tenant, _), approval in self._items.items()
+            if row_tenant == tenant_id and approval.analysis_id == analysis_id
+        )
 
 
 def _report_digest(report: Mapping[str, Any]) -> str:
@@ -201,6 +232,7 @@ async def resume_after_approval(
     publisher: GitHubDraftPublisher,
     checkpointer: TenantAwareCheckpointer,
     reconciler: Reconciler | None = None,
+    authorizer: ExternalWriteAuthorizer | None = None,
 ) -> dict[str, Any]:
     tenant_id, _analysis_id = checkpointer.authorize_thread(config)
     approval_id = state.get("approval_id")
@@ -235,6 +267,16 @@ async def resume_after_approval(
     if not is_claimable(approval, now):
         return {"approval_status": approval.decision.value}
     payload = approval.action_payload
+    if authorizer is not None:
+        authorizer.authorize(
+            tenant_id=tenant_id,
+            actor_id=_fallback_actor(approval),
+            installation_id=state["installation_id"],
+            owner=state["owner"],
+            repo=str(payload["repo"]),
+            base_branch=str(payload["base_branch"]),
+            action_hash=approval.action_hash,
+        )
     in_progress = replace(approval, execution_status=ExecutionStatus.IN_PROGRESS)
     approvals.put(in_progress)
     try:

@@ -18,7 +18,7 @@ from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
 
-from schemadrift.agent.approvals import InMemoryApprovalStore
+from schemadrift.agent.approvals import ApprovalStore, InMemoryApprovalStore
 from schemadrift.api.middleware_auth import AuthError, get_actor_id, get_tenant_id
 from schemadrift.application.notifications import Notifier, build_notifier
 from schemadrift.application.upload import validate_upload
@@ -31,6 +31,8 @@ from schemadrift_core.analysis.parser.adapter import PARSER_VERSION, ParseOutcom
 from schemadrift_core.application.ports.object_store import ObjectRef, ObjectStore
 from schemadrift_core.application.ports.repositories import (
     AnalysisRunRepository,
+    EvidenceRepository,
+    FindingRepository,
     TenantContext,
     UnitOfWork,
 )
@@ -41,16 +43,24 @@ __all__ = [
     "DefaultParser",
     "InMemoryAnalysisRepository",
     "InMemoryApprovalStore",
+    "InMemoryEvidenceRepository",
+    "InMemoryFindingRepository",
     "InMemoryObjectStore",
+    "InMemorySandboxRunner",
     "InMemoryUnitOfWork",
     "ReferenceDirectory",
     "TenantContext",
     "get_analysis_repo",
     "get_approval_store",
+    "get_audit_ref_store",
+    "get_evidence_repo",
+    "get_finding_repo",
+    "get_idempotency_store",
     "get_object_store",
     "get_notifier",
     "get_parser",
     "get_reference_directory",
+    "get_sandbox_runner",
     "get_uow",
     "require_auth",
     "validate_upload",
@@ -158,6 +168,40 @@ class DefaultParser:
         return parse_migration(sql, target_major=target_major)
 
 
+class InMemoryFindingRepository:
+    """Append-only in-memory finding store keyed by (tenant, analysis)."""
+
+    def __init__(self) -> None:
+        self._rows: dict[tuple[UUID, UUID], list[dict[str, Any]]] = {}
+
+    def add_many(
+        self, tenant_id: UUID, analysis_id: UUID, findings: Sequence[Mapping[str, Any]]
+    ) -> None:
+        if not findings:
+            return
+        self._rows.setdefault((tenant_id, analysis_id), []).extend(dict(item) for item in findings)
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[dict[str, Any]]:
+        return tuple(self._rows.get((tenant_id, analysis_id), ()))
+
+
+class InMemoryEvidenceRepository:
+    """Append-only in-memory evidence store keyed by (tenant, analysis)."""
+
+    def __init__(self) -> None:
+        self._rows: dict[tuple[UUID, UUID], list[dict[str, Any]]] = {}
+
+    def add_many(
+        self, tenant_id: UUID, analysis_id: UUID, evidence: Sequence[Mapping[str, Any]]
+    ) -> None:
+        if not evidence:
+            return
+        self._rows.setdefault((tenant_id, analysis_id), []).extend(dict(item) for item in evidence)
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[dict[str, Any]]:
+        return tuple(self._rows.get((tenant_id, analysis_id), ()))
+
+
 @dataclass(frozen=True, slots=True)
 class ReferenceDirectory:
     profile_ids: frozenset[UUID] = field(default_factory=frozenset)
@@ -218,6 +262,26 @@ def get_parser() -> DefaultParser:
     return DefaultParser()
 
 
+def get_finding_repo(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> FindingRepository:
+    if db is None:
+        return InMemoryFindingRepository()
+    from schemadrift.infrastructure.persistence import PostgresFindingRepository
+
+    return PostgresFindingRepository(db)
+
+
+def get_evidence_repo(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> EvidenceRepository:
+    if db is None:
+        return InMemoryEvidenceRepository()
+    from schemadrift.infrastructure.persistence import PostgresEvidenceRepository
+
+    return PostgresEvidenceRepository(db)
+
+
 def get_reference_directory(
     request: Request,
     db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
@@ -250,9 +314,79 @@ def _env_reference_directory() -> ReferenceDirectory:
     return ReferenceDirectory(profile_ids=parse(raw_profiles), snapshot_ids=parse(raw_snapshots))
 
 
-def get_approval_store() -> InMemoryApprovalStore:
-    return InMemoryApprovalStore()
+_APPROVAL_STORE = InMemoryApprovalStore()
+
+
+def get_approval_store(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> ApprovalStore:
+    if db is None:
+        return _APPROVAL_STORE
+    from schemadrift.infrastructure.persistence import PostgresApprovalStore
+
+    return PostgresApprovalStore(db)
+
+
+class InMemoryIdempotencyStore:
+    """Maps a client idempotency key to the analysis it created (per tenant)."""
+
+    def __init__(self) -> None:
+        self._keys: dict[tuple[UUID, str], UUID] = {}
+
+    def get(self, tenant_id: UUID, key: str) -> UUID | None:
+        return self._keys.get((tenant_id, key))
+
+    def put(self, tenant_id: UUID, key: str, analysis_id: UUID) -> None:
+        self._keys[(tenant_id, key)] = analysis_id
+
+
+class InMemoryAuditRefStore:
+    """Append-only per-analysis audit reference list (FR-040, T124)."""
+
+    def __init__(self) -> None:
+        self._refs: dict[tuple[UUID, UUID], list[str]] = {}
+
+    def add(self, tenant_id: UUID, analysis_id: UUID, ref: str) -> None:
+        self._refs.setdefault((tenant_id, analysis_id), []).append(ref)
+
+    def list(self, tenant_id: UUID, analysis_id: UUID) -> tuple[str, ...]:
+        return tuple(self._refs.get((tenant_id, analysis_id), ()))
+
+
+def get_idempotency_store() -> InMemoryIdempotencyStore:
+    return InMemoryIdempotencyStore()
+
+
+def get_audit_ref_store() -> InMemoryAuditRefStore:
+    return InMemoryAuditRefStore()
 
 
 def get_notifier() -> Notifier:
     return build_notifier()
+
+
+class InMemorySandboxRunner:
+    """Deterministic fake sandbox runner; the real backend is an adapter (ADR-0006)."""
+
+    def run(
+        self,
+        *,
+        tenant_id: UUID,
+        analysis_id: UUID,
+        proposal_id: UUID | None,
+        fixture_id: str,
+        postgres_image_digest: str,
+        resource_limits: Mapping[str, Any],
+        action_type: str,
+    ) -> Any:
+        from schemadrift.agent.sandbox_flow import SandboxResult
+
+        return SandboxResult(
+            status="succeeded",
+            plan={"fixture_id": fixture_id, "action_type": action_type},
+            environment_fingerprint={"postgres_image_digest": postgres_image_digest},
+        )
+
+
+def get_sandbox_runner() -> InMemorySandboxRunner:
+    return InMemorySandboxRunner()
