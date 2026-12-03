@@ -132,6 +132,15 @@ function FindingCard({
   );
 }
 
+function DetailBlock({ label, value }: { label: string; value: unknown }) {
+  return (
+    <details className="rounded-xl border border-border bg-card p-4">
+      <summary className="cursor-pointer font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">{label}</summary>
+      <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-xs text-muted-foreground">{JSON.stringify(value, null, 2)}</pre>
+    </details>
+  );
+}
+
 export function AnalysisDetail({ analysisId }: { analysisId: string }) {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -300,6 +309,18 @@ export function AnalysisDetail({ analysisId }: { analysisId: string }) {
               <summary className="cursor-pointer font-mono text-xs uppercase tracking-[0.18em] text-muted-foreground">Sandbox results</summary>
               <pre className="mt-3 overflow-x-auto text-xs text-muted-foreground">{JSON.stringify(report.sandboxResults, null, 2)}</pre>
             </details>
+          ) : null}
+
+          <DetailBlock label="Coverage detail" value={report.coverage} />
+          {report.snapshotIds && Object.keys(report.snapshotIds).length > 0 ? (
+            <DetailBlock label="Snapshot ids" value={report.snapshotIds} />
+          ) : null}
+          {report.proposedPlan ? <DetailBlock label="Proposed plan" value={report.proposedPlan} /> : null}
+          {report.approvalHistory.length > 0 ? (
+            <DetailBlock label="Approval history" value={report.approvalHistory} />
+          ) : null}
+          {report.auditRefs.length > 0 ? (
+            <DetailBlock label="Audit refs" value={report.auditRefs} />
           ) : null}
         </>
       ) : !isTerminal ? null : (
