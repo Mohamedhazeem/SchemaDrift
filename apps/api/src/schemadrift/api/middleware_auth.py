@@ -1,10 +1,10 @@
 """OIDC authentication middleware (T019).
 
-Validates the bearer token's signature (via JWKS), issuer, audience, expiry and
-subject, and binds a server-side nonce. The tenant is never trusted from the
-client: it is resolved through ``app.resolve_active_membership(tenant_id, iss,
-sub)`` and only an active membership yields an actor. Verified tenant/actor are
-set on ``request.state`` for downstream handlers. All failures fail closed.
+Validates the bearer token's signature (via JWKS), issuer, audience, expiry,
+subject and a single-use ``jti`` (replay defense). The tenant is never trusted
+from the client: it is resolved through ``app.resolve_active_membership(tenant_id,
+iss, sub)`` and only an active membership yields an actor. Verified tenant/actor
+are set on ``request.state`` for downstream handlers. All failures fail closed.
 """
 
 from __future__ import annotations
@@ -39,7 +39,8 @@ class AuthError(Exception):
 class VerifiedIdentity:
     issuer: str
     subject: str
-    nonce: str | None
+    jti: str
+    expires_at: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,22 +53,44 @@ MembershipResolver = Callable[[str, str, str], Awaitable[Membership | None]]
 
 
 @runtime_checkable
-class NonceStore(Protocol):
-    def consume(self, nonce: str) -> bool: ...
+class TokenVerifier(Protocol):
+    def verify(self, token: str) -> VerifiedIdentity: ...
 
 
-class InMemoryNonceStore:
-    def __init__(self) -> None:
-        self._nonces: set[str] = set()
+@runtime_checkable
+class ReplayCache(Protocol):
+    def check_and_record(self, jti: str, expires_at: float) -> bool: ...
 
-    def register(self, nonce: str) -> None:
-        self._nonces.add(nonce)
 
-    def consume(self, nonce: str) -> bool:
-        if nonce in self._nonces:
-            self._nonces.discard(nonce)
-            return True
-        return False
+class InMemoryReplayCache:
+    """Node-local JWT id cache: first use wins, replays are rejected.
+
+    Entries expire with the token. This bounds memory by capping size and
+    evicting the soonest-expiring entries. It protects a single node; multi-replica
+    deployments need a shared store (e.g. Redis) or an IdP that enforces single-use.
+    """
+
+    def __init__(self, max_entries: int = 10_000) -> None:
+        self._entries: dict[str, float] = {}
+        self._max_entries = max_entries
+
+    def check_and_record(self, jti: str, expires_at: float) -> bool:
+        import time
+
+        now = time.time()
+        self._evict(now)
+        if jti in self._entries:
+            return False
+        if len(self._entries) >= self._max_entries:
+            oldest = min(self._entries, key=self._entries.get)  # type: ignore[arg-type]
+            del self._entries[oldest]
+        self._entries[jti] = expires_at
+        return True
+
+    def _evict(self, now: float) -> None:
+        stale = [jti for jti, exp in self._entries.items() if exp <= now]
+        for jti in stale:
+            del self._entries[jti]
 
 
 def _discover_jwks_uri(issuer: str) -> str:
@@ -116,15 +139,24 @@ class PyJwtVerifier:
                 algorithms=self._algorithms,
                 audience=self._audience,
                 issuer=self._issuer,
-                options={"require": ["exp", "iat", "sub"], "verify_aud": True},
+                options={"require": ["exp", "iat", "sub", "jti"], "verify_aud": True},
             )
         except jwt.PyJWTError:
             raise AuthError(401, "unauthorized") from None
-        nonce = claims.get("nonce")
+        subject = claims.get("sub")
+        jti = claims.get("jti")
+        exp = claims.get("exp")
+        if not isinstance(subject, str) or not subject:
+            raise AuthError(401, "unauthorized")
+        if not isinstance(jti, str) or not jti:
+            raise AuthError(401, "unauthorized")
+        if not isinstance(exp, (int, float)):
+            raise AuthError(401, "unauthorized")
         return VerifiedIdentity(
             issuer=self._issuer,
-            subject=str(claims["sub"]),
-            nonce=str(nonce) if nonce else None,
+            subject=subject,
+            jti=jti,
+            expires_at=float(exp),
         )
 
 
@@ -140,16 +172,16 @@ class AuthMiddleware(BaseHTTPMiddleware):
         self,
         app: ASGIApp,
         *,
-        verifier: PyJwtVerifier,
+        verifier: TokenVerifier,
         membership_resolver: MembershipResolver,
-        nonce_store: NonceStore,
+        replay_cache: ReplayCache | None = None,
         tenant_header: str = "x-tenant-id",
         public_paths: tuple[str, ...] = ("/health/live", "/health/ready"),
     ) -> None:
         super().__init__(app)
         self._verifier = verifier
         self._membership_resolver = membership_resolver
-        self._nonce_store = nonce_store
+        self._replay_cache = replay_cache or InMemoryReplayCache()
         self._tenant_header = tenant_header
         self._public_paths = frozenset(public_paths)
 
@@ -158,18 +190,25 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
         try:
             identity = self._verifier.verify(_bearer_token(request))
-            if not identity.nonce or not self._nonce_store.consume(identity.nonce):
+            if not self._replay_cache.check_and_record(identity.jti, identity.expires_at):
                 raise AuthError(401, "unauthorized")
             tenant_id = request.headers.get(self._tenant_header, "").strip()
             if not tenant_id:
                 raise AuthError(401, "unauthorized")
-            membership = await self._membership_resolver(
-                tenant_id, identity.issuer, identity.subject
-            )
+            try:
+                membership = await self._membership_resolver(
+                    tenant_id, identity.issuer, identity.subject
+                )
+            except Exception as exc:
+                raise AuthError(503, "auth_unavailable") from exc
             if membership is None:
                 raise AuthError(403, "forbidden")
         except AuthError as exc:
-            return JSONResponse({"error": exc.code}, status_code=exc.status_code)
+            return JSONResponse(
+                {"error": exc.code},
+                status_code=exc.status_code,
+                headers={"WWW-Authenticate": 'Bearer realm="schemadrift"'},
+            )
         _set_state(
             request,
             tenant_id=tenant_id,
