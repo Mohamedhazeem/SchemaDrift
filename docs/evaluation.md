@@ -79,6 +79,13 @@ evals/
 └── reports/
 ```
 
+> **Near-term delivery note (ADR-0007):** the 60-case golden migration corpus is
+> currently delivered as 62 cases in `evals/scenarios/scenarios.jsonl` (the
+> non-Tier-0 path the deterministic scenario harness consumes). The Tier-0
+> `evals/golden/` layout above remains the documented long-term target; migrating
+> fixtures into a wired `evals/golden/` loader is a separate, separately-approved
+> change.
+
 ## 3. Part A — Retrieval quality
 
 ### Metrics
