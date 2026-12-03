@@ -48,11 +48,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: gitleaks/gitleaks-action@v2
       - run: uv sync --all-groups
       - name: pip-audit
         run: uv run pip-audit
       - name: bandit
         run: uv run bandit -q -r apps/api/src apps/mcp/src packages/python/src
+      - name: npm audit
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm audit --omit=dev
 
   migrations:
     runs-on: ubuntu-latest
