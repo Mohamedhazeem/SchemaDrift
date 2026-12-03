@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, TypedDict, runtime_checkable
@@ -80,6 +80,8 @@ class ApprovalStore(Protocol):
 
     def get(self, tenant_id: UUID, approval_id: UUID) -> Approval | None: ...
 
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Approval]: ...
+
 
 @runtime_checkable
 class Reconciler(Protocol):
@@ -97,6 +99,13 @@ class InMemoryApprovalStore:
 
     def get(self, tenant_id: UUID, approval_id: UUID) -> Approval | None:
         return self._items.get((tenant_id, approval_id))
+
+    def list_by_analysis(self, tenant_id: UUID, analysis_id: UUID) -> Sequence[Approval]:
+        return tuple(
+            approval
+            for (row_tenant, _), approval in self._items.items()
+            if row_tenant == tenant_id and approval.analysis_id == analysis_id
+        )
 
 
 def _report_digest(report: Mapping[str, Any]) -> str:

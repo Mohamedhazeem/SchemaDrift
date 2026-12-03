@@ -1,27 +1,39 @@
-"""Analysis submission and retrieval routes (FR-003, FR-040, FR-043, T032).
+"""Analysis submission, retrieval, cancellation and resume routes.
 
-``POST /analyses`` binds a validated migration upload to an immutable
-:class:`AnalysisRun` owned by the verified tenant; ``GET /analyses/{id}`` returns
-the run status and, once complete or partial, a deterministic evidence-backed
-report. Tenant and actor are derived from the verified authentication context,
-never from the client. Unknown or cross-tenant identifiers return the shared
-non-enumerating 404 so resource existence is not disclosed.
+``POST /analyses`` validates the upload, binds it to an immutable
+:class:`AnalysisRun`, runs the deterministic durable pipeline (parse → rules →
+persist findings/evidence), and returns the run with its report (FR-003/040/043,
+T124/T125/T126). ``GET /analyses/{id}`` rebuilds the report from the persisted
+finding/evidence/approval/audit stores — never by regenerating from coverage.
+``POST /analyses/{id}/cancel`` and ``/resume`` provide the typed cancellation and
+restart-recovery entry points (FR-025/026, T119/T133). Tenant and actor come from
+the verified auth context; unknown or cross-tenant ids return the shared
+non-enumerating 404.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Any, cast
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
 
+from schemadrift.agent.approvals import ApprovalStore
 from schemadrift.api.deps import (
     AuthContext,
     DefaultParser,
+    InMemoryAuditRefStore,
+    InMemoryIdempotencyStore,
     ReferenceDirectory,
     get_analysis_repo,
+    get_approval_store,
+    get_audit_ref_store,
+    get_evidence_repo,
+    get_finding_repo,
+    get_idempotency_store,
     get_object_store,
     get_parser,
     get_reference_directory,
@@ -29,23 +41,21 @@ from schemadrift.api.deps import (
     require_auth,
 )
 from schemadrift.api.errors import ErrorCode, cross_tenant, error
+from schemadrift.application.analysis_pipeline import AnalysisPipeline, finding_from_dict
 from schemadrift.application.artifacts import UploadedMigrationLike, persist_migration
 from schemadrift.application.upload import UploadValidationError, validate_upload
 from schemadrift_core.application.ports.object_store import ObjectStore
 from schemadrift_core.application.ports.repositories import (
     AnalysisRunRepository,
+    EvidenceRepository,
+    FindingRepository,
     TenantContext,
     UnitOfWork,
     tenant_context,
 )
 from schemadrift_core.contracts.report import (
-    Confidence,
-    Finding,
-    FindingStatus,
     Report,
     ReportStatus,
-    Reversibility,
-    Severity,
     build_report,
 )
 from schemadrift_core.domain.analysis import AnalysisRun, AnalysisStatus
@@ -57,34 +67,14 @@ _POSTGRES_SERVER_VERSION = "18.7"
 _RULE_SET_VERSION = "1.0.0"
 _MODEL_CONFIG_VERSION = "1.0.0"
 _RUNBOOK_INDEX_VERSION = "1.0.0"
-_TERMINAL_REPORT_STATUSES = frozenset({AnalysisStatus.COMPLETE, AnalysisStatus.PARTIAL})
-_COLUMN_KINDS = frozenset(
-    {"DROP COLUMN", "ADD COLUMN", "ALTER COLUMN TYPE", "SET NOT NULL", "DROP NOT NULL"}
+_TERMINAL_STATUSES = frozenset(
+    {
+        AnalysisStatus.COMPLETE,
+        AnalysisStatus.PARTIAL,
+        AnalysisStatus.FAILED,
+        AnalysisStatus.CANCELLED,
+    }
 )
-_RULES: dict[str, tuple[str, Severity, Reversibility, str]] = {
-    "DROP TABLE": (
-        "DESTRUCTIVE_DROP_TABLE",
-        Severity.CRITICAL,
-        Reversibility.BACKUP_RESTORE_REQUIRED,
-        "expand_contract",
-    ),
-    "DROP COLUMN": (
-        "DESTRUCTIVE_DROP_COLUMN",
-        Severity.HIGH,
-        Reversibility.BACKUP_RESTORE_REQUIRED,
-        "expand_contract",
-    ),
-    "ALTER COLUMN TYPE": (
-        "ALTER_COLUMN_TYPE",
-        Severity.HIGH,
-        Reversibility.FORWARD_FIX_ONLY,
-        "expand_contract",
-    ),
-    "SET NOT NULL": ("SET_NOT_NULL", Severity.MEDIUM, Reversibility.FORWARD_FIX_ONLY, "review"),
-    "DROP NOT NULL": ("DROP_NOT_NULL", Severity.LOW, Reversibility.REVERSIBLE, "review"),
-    "RENAME": ("RENAME_OBJECT", Severity.MEDIUM, Reversibility.FORWARD_FIX_ONLY, "expand_contract"),
-}
-_SEVERITY_ORDER = (Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO)
 
 
 def _parse_uuid(value: str, field: str) -> UUID:
@@ -98,162 +88,71 @@ def _error_response(exc: HTTPException) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content=exc.detail)
 
 
-def _coverage(outcome: Any, sha256_hex: str) -> dict[str, Any]:
-    statements = [
-        {
-            "kind": statement.kind,
-            "identifiers": list(statement.identifiers),
-            "span": {
-                "start": statement.span.start,
-                "end": statement.span.end,
-                "line": statement.span.line,
-                "column": statement.span.column,
-            },
-        }
-        for statement in outcome.statements
-    ]
-    return {
-        "target_major": _TARGET_MAJOR,
-        "status": outcome.status.value,
-        "diagnostics": dict(outcome.diagnostics),
-        "statements": statements,
-        "migration_sha256": sha256_hex,
-    }
+def _report_status(status: AnalysisStatus) -> ReportStatus:
+    if status is AnalysisStatus.COMPLETE:
+        return ReportStatus.COMPLETE
+    if status is AnalysisStatus.PARTIAL:
+        return ReportStatus.PARTIAL
+    if status is AnalysisStatus.FAILED:
+        return ReportStatus.FAILED
+    if status is AnalysisStatus.AWAITING_APPROVAL:
+        return ReportStatus.AWAITING_APPROVAL
+    return ReportStatus.CANCELLED
 
 
-def _evidence(run: AnalysisRun, index: int) -> dict[str, Any]:
-    return {
-        "id": str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:evidence")),
-        "analysis_id": str(run.id),
-        "evidence_type": "migration",
-        "source_ref": {"kind": "migration", "artifact_ref": run.migration_artifact_ref},
-        "observed_at": run.created_at.isoformat(),
-        "content_hash": run.migration_sha256.hex(),
-        "validity": "valid",
-    }
-
-
-def _finding(run: AnalysisRun, statement: dict[str, Any], index: int) -> Finding:
-    kind = str(statement["kind"])
-    rule_id, severity, reversibility, action = _RULES[kind]
-    identifier = statement["identifiers"][0] if statement["identifiers"] else "<unknown>"
-    obj_kind = "column" if kind in _COLUMN_KINDS else "table"
-    return Finding(
-        id=str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:finding")),
-        rule_id=rule_id,
-        title=f"{kind} on {identifier}",
-        severity=severity,
-        confidence=Confidence.HIGH,
-        status=FindingStatus.CONFIRMED,
-        summary=f"Parsed statement {kind} targets {identifier}.",
-        affected_objects=({"kind": obj_kind, "name": identifier},),
-        source_span=dict(statement["span"]),
-        evidence_ids=(str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:evidence")),),
-        recommendation={"action": action},
-        reversibility=reversibility,
-        unresolved_assumptions=("No target schema or repository snapshot evidence was inspected.",),
-    )
-
-
-def _overall_risk(findings: tuple[Finding, ...]) -> str:
-    for severity in _SEVERITY_ORDER:
-        if any(finding.severity is severity for finding in findings):
-            return severity.value
-    return Severity.INFO.value
-
-
-def _incomplete_finding(
-    run: AnalysisRun, parse_status: str, diagnostics: dict[str, Any], index: int
-) -> Finding:
-    reason = str(diagnostics.get("reason") or parse_status)
-    span = diagnostics.get("span")
-    rule_id = "PARSE_UNSUPPORTED" if parse_status == "unsupported" else "ANALYSIS_INCOMPLETE"
-    title = (
-        "Unsupported or ambiguous SQL syntax"
-        if parse_status == "unsupported"
-        else "Analysis incomplete"
-    )
-    return Finding(
-        id=str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:finding")),
-        rule_id=rule_id,
-        title=title,
-        severity=Severity.HIGH,
-        confidence=Confidence.HIGH,
-        status=FindingStatus.UNKNOWN,
-        summary=(
-            f"Parser status {parse_status} ({reason}); the migration is not proven safe and "
-            "requires manual review."
-        ),
-        affected_objects=(),
-        source_span=dict(span) if isinstance(span, dict) else None,
-        evidence_ids=(str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:evidence")),),
-        recommendation={"action": "manual_review"},
-        reversibility=Reversibility.UNKNOWN,
-        unresolved_assumptions=(
-            "The parser could not fully classify the migration; absence of a destructive "
-            "finding is not evidence of safety.",
-        ),
-    )
-
-
-def _report_for(run: AnalysisRun) -> Report:
-    parse_status = str(run.coverage.get("status") or "complete")
-    diagnostics = dict(run.coverage.get("diagnostics") or {})
-    statements = [item for item in (run.coverage.get("statements") or []) if item["kind"] in _RULES]
-    findings: list[Finding] = []
-    evidence: list[dict[str, Any]] = []
-    incomplete = parse_status not in {"complete"}
-    if incomplete:
-        index = 0
-        findings.append(_incomplete_finding(run, parse_status, diagnostics, index))
-        evidence.append(_evidence(run, index))
-    for statement in statements:
-        index = len(findings)
-        findings.append(_finding(run, statement, index))
-        evidence.append(_evidence(run, index))
-    if not findings:
-        index = len(statements)
-        findings.append(
-            Finding(
-                id=str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:finding")),
-                rule_id="NO_DESTRUCTIVE_CHANGE",
-                title="No destructive change detected",
-                severity=Severity.INFO,
-                confidence=Confidence.HIGH,
-                status=FindingStatus.NOT_APPLICABLE,
-                summary="No destructive statement was recognized by the parser.",
-                affected_objects=(),
-                source_span=None,
-                evidence_ids=(str(uuid5(NAMESPACE_URL, f"{run.id}:{index}:evidence")),),
-                recommendation={"action": "review"},
-                reversibility=Reversibility.REVERSIBLE,
-                unresolved_assumptions=(),
-            )
+def _approval_history(
+    approvals: ApprovalStore, tenant_id: UUID, analysis_id: UUID
+) -> list[dict[str, Any]]:
+    history: list[dict[str, Any]] = []
+    for approval in approvals.list_by_analysis(tenant_id, analysis_id):
+        history.append(
+            {
+                "approval_id": str(approval.id),
+                "action_type": approval.action_type.value,
+                "tier": int(approval.tier),
+                "decision": approval.decision.value,
+                "execution_status": approval.execution_status.value,
+                "requested_at": approval.requested_at.isoformat(),
+                "decided_at": approval.decided_at.isoformat() if approval.decided_at else None,
+                "expires_at": approval.expires_at.isoformat(),
+                "action_hash": approval.action_hash.hex(),
+            }
         )
-        evidence.append(_evidence(run, index))
-    status = (
-        ReportStatus.COMPLETE
-        if not incomplete and run.status is AnalysisStatus.COMPLETE
-        else ReportStatus.PARTIAL
-    )
-    limitations = (
-        "Static parse only; no live database, telemetry, or repository evidence was collected."
-    )
-    if incomplete:
-        limitations += (
-            f" Parser status {parse_status} ({diagnostics.get('reason', 'unknown')}); "
+    return history
+
+
+def _report_from_stores(
+    run: AnalysisRun,
+    *,
+    findings: list[dict[str, Any]],
+    evidence: list[dict[str, Any]],
+    approvals: ApprovalStore,
+    audit_refs: InMemoryAuditRefStore,
+) -> Report:
+    checked = tuple(finding_from_dict(item) for item in findings)
+    overall = "info"
+    for level in ("critical", "high", "medium", "low"):
+        if any(finding.severity.value == level for finding in checked):
+            overall = level
+            break
+    coverage = dict(run.coverage)
+    limitations = ["Static parse and rule evaluation only; no live evidence was collected."]
+    if str(coverage.get("status")) not in {"complete"}:
+        limitations.append(
+            f"Parser status {coverage.get('status')} "
+            f"({coverage.get('diagnostics', {}).get('reason', 'unknown')}); "
             "results are incomplete and must not be treated as safe."
         )
     return build_report(
         schema_version="1.0.0",
         analysis_id=str(run.id),
-        status=status,
-        summary={"findings": len(findings)},
-        overall_risk=_overall_risk(tuple(findings)),
-        findings=tuple(findings),
-        evidence=tuple(evidence),
-        coverage=dict(run.coverage),
-        limitations=(limitations,),
+        status=_report_status(run.status),
+        summary={"findings": len(checked)},
+        overall_risk=overall,
+        findings=checked,
+        evidence=tuple(dict(item) for item in evidence),
+        coverage=coverage,
+        limitations=tuple(limitations),
         snapshot_ids={
             "repository_snapshot_id": str(run.repository_snapshot_id)
             if run.repository_snapshot_id
@@ -261,8 +160,8 @@ def _report_for(run: AnalysisRun) -> Report:
         },
         proposed_plan=None,
         sandbox_results=None,
-        approval_history=(),
-        audit_refs=(),
+        approval_history=tuple(_approval_history(approvals, run.tenant_id, run.id)),
+        audit_refs=audit_refs.list(run.tenant_id, run.id),
         content_hash=run.migration_sha256.hex(),
     )
 
@@ -274,11 +173,31 @@ def _response(run: AnalysisRun, report: dict[str, Any] | None) -> dict[str, Any]
         "project_id": str(run.project_id),
         "status": run.status.value,
         "created_at": run.created_at.isoformat(),
+        "started_at": run.started_at.isoformat() if run.started_at else None,
         "completed_at": run.completed_at.isoformat() if run.completed_at else None,
         "error_code": run.error_code,
         "coverage": dict(run.coverage),
         "report": report,
     }
+
+
+def _load_report(
+    repo: AnalysisRunRepository,
+    findings_repo: FindingRepository,
+    evidence_repo: EvidenceRepository,
+    approvals: ApprovalStore,
+    audit_refs: InMemoryAuditRefStore,
+    tenant_id: UUID,
+    analysis_id: UUID,
+) -> dict[str, Any] | None:
+    run = repo.get_by_tenant_and_id(tenant_id, analysis_id)
+    if run is None or run.status not in _TERMINAL_STATUSES:
+        return None
+    findings = [dict(item) for item in findings_repo.list_by_analysis(tenant_id, analysis_id)]
+    evidence = [dict(item) for item in evidence_repo.list_by_analysis(tenant_id, analysis_id)]
+    return _report_from_stores(
+        run, findings=findings, evidence=evidence, approvals=approvals, audit_refs=audit_refs
+    ).to_dict()
 
 
 @router.get("", response_model=None)
@@ -315,7 +234,13 @@ async def create_analysis(
     repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
     parser: Annotated[DefaultParser, Depends(get_parser)],
     references: Annotated[ReferenceDirectory, Depends(get_reference_directory)],
+    findings_repo: Annotated[FindingRepository, Depends(get_finding_repo)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repo)],
+    approvals: Annotated[ApprovalStore, Depends(get_approval_store)],
+    audit_refs: Annotated[InMemoryAuditRefStore, Depends(get_audit_ref_store)],
+    idempotency: Annotated[InMemoryIdempotencyStore, Depends(get_idempotency_store)],
     repository_snapshot_id: Annotated[str | None, Form()] = None,
+    idempotency_key: Annotated[str | None, Header()] = None,
 ) -> dict[str, Any] | JSONResponse:
     project = _parse_uuid(project_id, "project_id")
     profile = _parse_uuid(database_profile_id, "database_profile_id")
@@ -324,6 +249,21 @@ async def create_analysis(
         if repository_snapshot_id
         else None
     )
+    if idempotency_key:
+        existing_id = idempotency.get(auth.tenant_id, idempotency_key)
+        if existing_id is not None:
+            existing = repo.get_by_tenant_and_id(auth.tenant_id, existing_id)
+            if existing is not None:
+                report = _load_report(
+                    repo,
+                    findings_repo,
+                    evidence_repo,
+                    approvals,
+                    audit_refs,
+                    auth.tenant_id,
+                    existing.id,
+                )
+                return _response(existing, report)
     content = await migration.read()
     filename = migration.filename or ""
     try:
@@ -332,7 +272,6 @@ async def create_analysis(
         return _error_response(error(ErrorCode.VALIDATION_ERROR, message=exc.message))
     if not references.has_profile(profile) or not references.has_snapshot(snapshot):
         return _error_response(cross_tenant())
-    outcome = parser.parse(uploaded.content.decode(uploaded.encoding), target_major=_TARGET_MAJOR)
     run_id = uuid4()
     run = AnalysisRun(
         tenant_id=auth.tenant_id,
@@ -353,18 +292,39 @@ async def create_analysis(
         started_at=None,
         completed_at=None,
         error_code=None,
-        coverage=_coverage(outcome, uploaded.sha256.hex()),
+        coverage={},
         runbook_index_version=_RUNBOOK_INDEX_VERSION,
         database_profile_revision=references.profile_revision(profile),
         source_commit=references.snapshot_commit(snapshot),
+    )
+    pipeline = AnalysisPipeline(findings=findings_repo, evidence=evidence_repo)
+    sql = uploaded.content.decode(uploaded.encoding)
+    outcome = await pipeline.parse(sql, target_major=_TARGET_MAJOR)
+    coverage = pipeline.coverage(run, outcome)
+    status = pipeline.status(outcome)
+    now = datetime.now(UTC)
+    run = replace(
+        run,
+        status=status,
+        coverage=coverage,
+        started_at=now,
+        completed_at=now if status in _TERMINAL_STATUSES else None,
+    )
+    findings, evidence = pipeline.build(run, coverage)
+    built_report = pipeline.report(
+        run, status=status, coverage=coverage, findings=findings, evidence=evidence
     )
     ctx = TenantContext(tenant_id=auth.tenant_id, actor_id=auth.actor_id)
     with tenant_context(ctx):
         persist_migration(uow, store, ctx, run, cast(UploadedMigrationLike, uploaded))
         repo.add(run)
+        pipeline.persist(run, findings, evidence)
+        if idempotency_key:
+            idempotency.put(auth.tenant_id, idempotency_key, run.id)
         uow.set_tenant_context(ctx)
         await uow.commit()
-    return _response(run, None)
+    return _response(run, built_report.to_dict())
+    return _response(run, report.to_dict())
 
 
 @router.get("/{analysis_id}", response_model=None)
@@ -372,9 +332,64 @@ async def get_analysis(
     analysis_id: UUID,
     auth: Annotated[AuthContext, Depends(require_auth)],
     repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
+    findings_repo: Annotated[FindingRepository, Depends(get_finding_repo)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repo)],
+    approvals: Annotated[ApprovalStore, Depends(get_approval_store)],
+    audit_refs: Annotated[InMemoryAuditRefStore, Depends(get_audit_ref_store)],
 ) -> dict[str, Any] | JSONResponse:
     run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
     if run is None:
         return _error_response(cross_tenant())
-    report = _report_for(run).to_dict() if run.status in _TERMINAL_REPORT_STATUSES else None
+    report = _load_report(
+        repo, findings_repo, evidence_repo, approvals, audit_refs, auth.tenant_id, analysis_id
+    )
     return _response(run, report)
+
+
+@router.post("/{analysis_id}/cancel", response_model=None)
+async def cancel_analysis(
+    analysis_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
+    uow: Annotated[UnitOfWork, Depends(get_uow)],
+    audit_refs: Annotated[InMemoryAuditRefStore, Depends(get_audit_ref_store)],
+) -> dict[str, Any] | JSONResponse:
+    run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
+    if run is None:
+        return _error_response(cross_tenant())
+    if run.status in _TERMINAL_STATUSES:
+        return _response(run, None)
+    now = datetime.now(UTC)
+    updated = replace(run, status=AnalysisStatus.CANCELLED, completed_at=now)
+    ctx = TenantContext(tenant_id=auth.tenant_id, actor_id=auth.actor_id)
+    with tenant_context(ctx):
+        repo.update_by_tenant_and_id(
+            auth.tenant_id, analysis_id, status=AnalysisStatus.CANCELLED, completed_at=now
+        )
+        audit_refs.add(
+            auth.tenant_id, analysis_id, str(uuid5(NAMESPACE_URL, f"{analysis_id}:cancel"))
+        )
+        uow.set_tenant_context(ctx)
+        await uow.commit()
+    return _response(updated, None)
+
+
+@router.post("/{analysis_id}/resume", response_model=None)
+async def resume_analysis(
+    analysis_id: UUID,
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
+    findings_repo: Annotated[FindingRepository, Depends(get_finding_repo)],
+    evidence_repo: Annotated[EvidenceRepository, Depends(get_evidence_repo)],
+    approvals: Annotated[ApprovalStore, Depends(get_approval_store)],
+    audit_refs: Annotated[InMemoryAuditRefStore, Depends(get_audit_ref_store)],
+) -> dict[str, Any] | JSONResponse:
+    run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
+    if run is None:
+        return _error_response(cross_tenant())
+    report = _load_report(
+        repo, findings_repo, evidence_repo, approvals, audit_refs, auth.tenant_id, analysis_id
+    )
+    if report is not None:
+        return _response(run, report)
+    return _response(run, None)
