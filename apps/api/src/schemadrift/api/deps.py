@@ -10,19 +10,29 @@ authorize every request and the domain rules remain deterministic.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import os
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from schemadrift.agent.approvals import InMemoryApprovalStore
 from schemadrift.api.middleware_auth import AuthError, get_actor_id, get_tenant_id
 from schemadrift.application.upload import validate_upload
+from schemadrift.infrastructure.persistence import (
+    DatabaseSession,
+    database_url_from_env,
+    get_pool,
+)
 from schemadrift_core.analysis.parser.adapter import PARSER_VERSION, ParseOutcome, parse_migration
 from schemadrift_core.application.ports.object_store import ObjectRef, ObjectStore
-from schemadrift_core.application.ports.repositories import TenantContext, UnitOfWork
+from schemadrift_core.application.ports.repositories import (
+    AnalysisRunRepository,
+    TenantContext,
+    UnitOfWork,
+)
 from schemadrift_core.domain.analysis import AnalysisRun
 
 __all__ = [
@@ -114,9 +124,15 @@ class InMemoryAnalysisRepository:
     def get_by_tenant_and_id(self, tenant_id: UUID, id: UUID) -> AnalysisRun | None:
         return self.rows.get((tenant_id, id))
 
-    def list_by_tenant(self, tenant_id: UUID, *, limit: int | None = None) -> Sequence[AnalysisRun]:
+    def list_by_tenant(
+        self, tenant_id: UUID, *, limit: int | None = None, offset: int = 0
+    ) -> Sequence[AnalysisRun]:
         runs = [run for (row_tenant, _), run in self.rows.items() if row_tenant == tenant_id]
-        return runs[:limit] if limit is not None else runs
+        runs.sort(key=lambda run: (run.created_at, run.id), reverse=True)
+        offset = max(0, offset)
+        if limit is None:
+            return runs[offset:]
+        return runs[offset : offset + max(0, limit)]
 
     def update_by_tenant_and_id(
         self, tenant_id: UUID, id: UUID, **changes: Any
@@ -156,20 +172,70 @@ def get_object_store() -> ObjectStore:
     return InMemoryObjectStore()
 
 
-def get_uow() -> UnitOfWork:
-    return InMemoryUnitOfWork()
+def get_db() -> Iterator[DatabaseSession | None]:
+    url = database_url_from_env()
+    if not url:
+        yield None
+        return
+    session = DatabaseSession(get_pool(url))
+    try:
+        yield session
+    finally:
+        session.close()
 
 
-def get_analysis_repo() -> InMemoryAnalysisRepository:
-    return InMemoryAnalysisRepository()
+def get_uow(db: Annotated[DatabaseSession | None, Depends(get_db)] = None) -> UnitOfWork:
+    if db is None:
+        return InMemoryUnitOfWork()
+    from schemadrift.infrastructure.persistence import PostgresUnitOfWork
+
+    return PostgresUnitOfWork(db)
+
+
+def get_analysis_repo(
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> AnalysisRunRepository:
+    if db is None:
+        return InMemoryAnalysisRepository()
+    from schemadrift.infrastructure.persistence import PostgresAnalysisRepository
+
+    return PostgresAnalysisRepository(db)
 
 
 def get_parser() -> DefaultParser:
     return DefaultParser()
 
 
-def get_reference_directory() -> ReferenceDirectory:
-    return ReferenceDirectory()
+def get_reference_directory(
+    request: Request,
+    db: Annotated[DatabaseSession | None, Depends(get_db)] = None,
+) -> ReferenceDirectory:
+    tenant_id = getattr(request.state, "tenant_id", None)
+    if db is not None and tenant_id:
+        from schemadrift.infrastructure.persistence import fetch_reference_ids
+
+        profiles, snapshots = fetch_reference_ids(db, UUID(str(tenant_id)))
+        return ReferenceDirectory(profile_ids=profiles, snapshot_ids=snapshots)
+    return _env_reference_directory()
+
+
+def _env_reference_directory() -> ReferenceDirectory:
+    raw_profiles = os.environ.get("SCHEMADRIFT_PROFILE_IDS", "")
+    raw_snapshots = os.environ.get("SCHEMADRIFT_SNAPSHOT_IDS", "")
+
+    def parse(raw: str) -> frozenset[UUID]:
+        ids: set[UUID] = set()
+        for part in raw.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                ids.add(UUID(part))
+            except ValueError:
+                continue
+        return frozenset(ids)
+
+    return ReferenceDirectory(profile_ids=parse(raw_profiles), snapshot_ids=parse(raw_snapshots))
 
 
 def get_approval_store() -> InMemoryApprovalStore:

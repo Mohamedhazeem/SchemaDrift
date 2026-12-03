@@ -14,13 +14,12 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, cast
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
 
 from schemadrift.api.deps import (
     AuthContext,
     DefaultParser,
-    InMemoryAnalysisRepository,
     ReferenceDirectory,
     get_analysis_repo,
     get_object_store,
@@ -34,6 +33,7 @@ from schemadrift.application.artifacts import UploadedMigrationLike, persist_mig
 from schemadrift.application.upload import UploadValidationError, validate_upload
 from schemadrift_core.application.ports.object_store import ObjectStore
 from schemadrift_core.application.ports.repositories import (
+    AnalysisRunRepository,
     TenantContext,
     UnitOfWork,
     tenant_context,
@@ -228,6 +228,29 @@ def _response(run: AnalysisRun, report: dict[str, Any] | None) -> dict[str, Any]
     }
 
 
+@router.get("", response_model=None)
+async def list_analyses(
+    auth: Annotated[AuthContext, Depends(require_auth)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict[str, Any]:
+    runs = list(repo.list_by_tenant(auth.tenant_id, limit=limit + 1, offset=offset))
+    has_more = len(runs) > limit
+    items = [
+        {
+            "analysis_id": str(run.id),
+            "project_id": str(run.project_id),
+            "status": run.status.value,
+            "created_at": run.created_at.isoformat(),
+            "completed_at": run.completed_at.isoformat() if run.completed_at else None,
+            "error_code": run.error_code,
+        }
+        for run in runs[:limit]
+    ]
+    return {"items": items, "has_more": has_more}
+
+
 @router.post("", response_model=None)
 async def create_analysis(
     migration: Annotated[UploadFile, File()],
@@ -236,7 +259,7 @@ async def create_analysis(
     auth: Annotated[AuthContext, Depends(require_auth)],
     store: Annotated[ObjectStore, Depends(get_object_store)],
     uow: Annotated[UnitOfWork, Depends(get_uow)],
-    repo: Annotated[InMemoryAnalysisRepository, Depends(get_analysis_repo)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
     parser: Annotated[DefaultParser, Depends(get_parser)],
     references: Annotated[ReferenceDirectory, Depends(get_reference_directory)],
     repository_snapshot_id: Annotated[str | None, Form()] = None,
@@ -292,7 +315,7 @@ async def create_analysis(
 async def get_analysis(
     analysis_id: UUID,
     auth: Annotated[AuthContext, Depends(require_auth)],
-    repo: Annotated[InMemoryAnalysisRepository, Depends(get_analysis_repo)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
 ) -> dict[str, Any] | JSONResponse:
     run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
     if run is None:

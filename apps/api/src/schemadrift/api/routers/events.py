@@ -17,13 +17,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from schemadrift.agent.checkpointer import build_thread_id
-from schemadrift.api.deps import (
-    AuthContext,
-    InMemoryAnalysisRepository,
-    get_analysis_repo,
-    require_auth,
-)
+from schemadrift.api.deps import AuthContext, get_analysis_repo, require_auth
 from schemadrift.api.errors import cross_tenant
+from schemadrift_core.application.ports.repositories import AnalysisRunRepository
 
 router = APIRouter(prefix="/analyses", dependencies=[Depends(require_auth)])
 
@@ -41,7 +37,7 @@ async def _stream(status: str, thread_id: str) -> AsyncIterator[str]:
 async def stream_events(
     analysis_id: UUID,
     auth: Annotated[AuthContext, Depends(require_auth)],
-    repo: Annotated[InMemoryAnalysisRepository, Depends(get_analysis_repo)],
+    repo: Annotated[AnalysisRunRepository, Depends(get_analysis_repo)],
 ) -> StreamingResponse | JSONResponse:
     run = repo.get_by_tenant_and_id(auth.tenant_id, analysis_id)
     if run is None:
