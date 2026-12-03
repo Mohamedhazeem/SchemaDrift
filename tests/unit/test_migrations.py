@@ -28,6 +28,8 @@ EXPECTED_FILES = (
     "0011_analysis_version_binding.sql",
     "0012_sandbox_role.sql",
     "0013_retention.sql",
+    "0014_finding_evidence_ext.sql",
+    "0015_replay_jti.sql",
 )
 
 TENANT_TABLES = (

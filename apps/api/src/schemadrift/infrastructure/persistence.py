@@ -385,11 +385,13 @@ class PostgresApprovalStore:
 _FINDING_INSERT_SQL = """
 INSERT INTO app.findings (
     tenant_id, id, analysis_id, rule_id, rule_version, title, severity, confidence,
-    status, summary, affected_objects, source_span, recommendation, reversibility
+    status, summary, affected_objects, source_span, recommendation, reversibility,
+    evidence_ids, unresolved_assumptions
 ) VALUES (
     %(tenant_id)s, %(id)s, %(analysis_id)s, %(rule_id)s, %(rule_version)s, %(title)s,
     %(severity)s, %(confidence)s, %(status)s, %(summary)s, %(affected_objects)s,
-    %(source_span)s, %(recommendation)s, %(reversibility)s
+    %(source_span)s, %(recommendation)s, %(reversibility)s, %(evidence_ids)s,
+    %(unresolved_assumptions)s
 )
 """
 
@@ -437,6 +439,8 @@ class PostgresFindingRepository:
                     else None,
                     "recommendation": Jsonb(dict(item.get("recommendation", {}))),
                     "reversibility": str(item["reversibility"]),
+                    "evidence_ids": Jsonb(list(item.get("evidence_ids", []))),
+                    "unresolved_assumptions": Jsonb(list(item.get("unresolved_assumptions", []))),
                 },
             )
             for evidence_id in item.get("evidence_ids", []):
@@ -457,11 +461,14 @@ class PostgresFindingRepository:
         ).fetchall()
         result: list[dict[str, Any]] = []
         for row in rows:
-            evidence_rows = self._session.conn.execute(
-                "SELECT evidence_id FROM app.finding_evidence"
-                " WHERE tenant_id = %s AND finding_id = %s",
-                (tenant_id, row["id"]),
-            ).fetchall()
+            evidence_ids = list(row["evidence_ids"] or [])
+            if not evidence_ids:
+                evidence_rows = self._session.conn.execute(
+                    "SELECT evidence_id FROM app.finding_evidence"
+                    " WHERE tenant_id = %s AND finding_id = %s",
+                    (tenant_id, row["id"]),
+                ).fetchall()
+                evidence_ids = [str(e["evidence_id"]) for e in evidence_rows]
             result.append(
                 {
                     "id": str(row["id"]),
@@ -473,10 +480,10 @@ class PostgresFindingRepository:
                     "summary": str(row["summary"]),
                     "affected_objects": list(row["affected_objects"] or []),
                     "source_span": dict(row["source_span"]) if row["source_span"] else None,
-                    "evidence_ids": [str(e["evidence_id"]) for e in evidence_rows],
+                    "evidence_ids": evidence_ids,
                     "recommendation": dict(row["recommendation"] or {}),
                     "reversibility": str(row["reversibility"]),
-                    "unresolved_assumptions": [],
+                    "unresolved_assumptions": list(row["unresolved_assumptions"] or []),
                 }
             )
         return result

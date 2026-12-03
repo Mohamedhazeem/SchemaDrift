@@ -4,7 +4,7 @@ from typing import TypedDict
 
 from fastapi import FastAPI
 
-from schemadrift.api.auth_config import build_auth
+from schemadrift.api.auth_config import PostgresReplayCache, build_auth
 from schemadrift.api.middleware_auth import AuthMiddleware
 from schemadrift.api.routers import analyses, approvals, events
 from schemadrift.api.security_headers import SecurityHeadersMiddleware
@@ -15,7 +15,14 @@ app = FastAPI(title="SchemaDrift API", version="0.0.0")
 
 _verifier, _resolver = build_auth()
 if _verifier is not None:
-    app.add_middleware(AuthMiddleware, verifier=_verifier, membership_resolver=_resolver)
+    _database_url = os.environ.get("DATABASE_URL", "").strip()
+    _replay_cache = PostgresReplayCache(_database_url) if _database_url else None
+    app.add_middleware(
+        AuthMiddleware,
+        verifier=_verifier,
+        membership_resolver=_resolver,
+        replay_cache=_replay_cache,
+    )
 else:
     logger.warning(
         "SCHEMADRIFT_AUTH_MODE=disabled: all API endpoints are unauthenticated. Test use only."
